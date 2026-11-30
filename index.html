@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d1522">
 <meta name="description" content="Construye, investiga y defiende tu reino en este prototipo estratégico.">
-<title>Reino 4X — Edición mejorada</title>
+<title>Conqueror of Kingdoms</title>
 <style>
 
 /* ╔══════════════════════════════════════════════════════════════════════╗
@@ -1495,8 +1495,8 @@ input,textarea{user-select:text;-webkit-user-select:text;touch-action:auto}
    └────────────────────────────────────────────────────────── */
 
 const UI_TEXT = {
-  page_title:        'Reino 4X — Edición mejorada',          // pestaña del navegador
-  game_title:        '🏰 Reino 4X',                           // nombre del juego (barra superior; 5 toques = panel Admin)
+  page_title:        'Conqueror of Kingdoms',          // pestaña del navegador
+  game_title:        '🏰 Conqueror of Kingdoms',                           // nombre del juego (barra superior; 5 toques = panel Admin)
   castle_badge:      '{b:castle} Nv.',                        // etiqueta junto al nivel del Castillo
   clock_title:       'Hora de Perú (America/Lima)',
   audio_title:       'Música y sonidos',
@@ -1572,10 +1572,10 @@ const CONFIG = {
   },
   allianceCastle: 8,                   // Castillo necesario para que aparezca Alianza (provisional)
   tutorial: {
-    guide: {name: 'Maestro Eldrin', ico: '🧙', image: null},
+    guide: {name: 'Princesa Jess', ico: '👸', image: null},
     buildSec: 5,                       // durante el tutorial todo es gratis y tarda 5 s
     steps: [
-      {id: 'welcome', kind: 'intro', msgs: ['¡Bienvenido a Reino 4X, mi señor! Soy Eldrin, tu consejero.', 'Hoy solo tienes tu {b:castle}. Te enseñaré a levantar tu reino paso a paso.']},
+      {id: 'welcome', kind: 'intro', msgs: ['¡Bienvenido a Conqueror of Kingdoms, mi señor! Soy Jess, tu Guía.', 'Hoy solo tienes tu {b:castle}. Te enseñaré a levantar tu reino paso a paso.']},
       {id: 'farm', kind: 'build', bld: 'farm', msgs: ['Tu pueblo necesita comida. Toca la parcela marcada y construye una {b:farm}.', 'No gastarás recursos y terminará en solo 5 segundos.'], hint: 'Construye la {b:farm} en la parcela marcada', doneMsg: '¡Excelente! La {b:farm} ya trabaja para ti.', reward: {food: 100, wood: 100}},
       {id: 'castle2', kind: 'castle', toLv: 2, msgs: ['Ahora mejora tu {b:castle}. Tócalo y elige "Mejorar".'], hint: 'Mejora el {b:castle} a Nv. 2', doneMsg: '¡Tu {b:castle} es Nv. 2!', reward: {stone: 100, gold: 60}},
       {id: 'castle3', kind: 'castle', toLv: 3, msgs: ['Sigamos creciendo. Mejora el {b:castle} otra vez.'], hint: 'Mejora el {b:castle} a Nv. 3', doneMsg: '¡Nv. 3! Tu reino prospera.', reward: {food: 150, wood: 150}},
