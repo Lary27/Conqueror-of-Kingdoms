@@ -14,7 +14,7 @@ async function guardarJugador(nombre, comida) {
   }
   return data[0];
 }
-guardarJugador("JugadorPrueba", 150);
+
 
 /* ╔══════════════════════════════════════════════════════════════════════╗
    ║ game.js · Lógica central: estado, guardado, jugador (ID y nombre), poder,
@@ -131,7 +131,7 @@ function migrateGrid(p, fresh){
   return g;
 }
 
-const SAVE_KEY = 'reino4x_interactive_v7';
+const SAVE_KEY = 'ConquerorofKingdoms_interactive_v7';
 
 function defaultState(){
   return {
@@ -3321,7 +3321,7 @@ function adminCastle(v, absolute = false){
 function adminToggleHudBtn(){
   const on = !document.body.classList.contains('admin-on');
   document.body.classList.toggle('admin-on', on);
-  try{ localStorage.setItem('reino4x_admin', on ? '1' : '0'); }catch(_){}
+  try{ localStorage.setItem('ConquerorofKingdoms_admin', on ? '1' : '0'); }catch(_){}
   renderHUD(); toast(on ? '🛠️ Botón Admin fijo en pantalla' : 'Botón Admin oculto');
 }
 function adminForceQuests(){
