@@ -1,3 +1,20 @@
+const SUPABASE_URL = "https://irufnbzujueqohwlgyqe.supabase.co";
+const SUPABASE_KEY = "sb_publishable_IRL17H1GPi2oQSV_Y4VVow_r1iuz17W";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+async function guardarJugador(nombre, comida) {
+  const { data, error } = await db
+    .from("jugadores")
+    .insert([{ nombre, comida }])
+    .select();
+
+  if (error) {
+    console.error("Error al guardar:", error.message);
+    return null;
+  }
+  return data[0];
+}
+
 /* ╔══════════════════════════════════════════════════════════════════════╗
    ║ game.js · Lógica central: estado, guardado, jugador (ID y nombre), poder,
    ║ edificios, recursos, almacén, tropas, marchas, héroes, aventura, Coliseo,
