@@ -14,6 +14,7 @@ async function guardarJugador(nombre, comida) {
   }
   return data[0];
 }
+guardarJugador("JugadorPrueba", 150);
 
 /* ╔══════════════════════════════════════════════════════════════════════╗
    ║ game.js · Lógica central: estado, guardado, jugador (ID y nombre), poder,
