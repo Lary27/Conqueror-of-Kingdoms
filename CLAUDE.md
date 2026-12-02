@@ -1,5 +1,12 @@
 # Conqueror of Kingdoms — Guía del proyecto (leer primero)
 
+> PARA CUALQUIER ASISTENTE DE IA (Claude, Gemini u otro) que continúe el proyecto: lee este archivo completo y sigue el
+> **PLAN DE BLOQUES** de abajo en orden, tomando el primer bloque `[ ]` pendiente. Un bloque = SQL (si hace falta) + código + pruebas.
+> - Si NO tienes conector de Supabase: escribe el `.sql` completo e idempotente y dile al dueño que lo pegue en Supabase → SQL Editor → Run; no avances al cliente hasta que confirme que se aplicó.
+> - Si NO puedes subir a GitHub: entrega los archivos COMPLETOS (nunca fragmentos) y el dueño los sube a `main`.
+> - Al terminar cada bloque, actualiza este archivo: marca `[x]`, anota límites nuevos y deja el siguiente bloque descrito con detalle.
+> - Prueba el SQL con el patrón de "Prueba de RLS" (más abajo) y el cliente con Node + un servidor simulado antes de dar el bloque por hecho.
+
 Juego de estrategia 4X móvil (JS vanilla, sin framework) con Supabase.
 Meta del dueño: ser mejor que Lords Mobile y Rise of Kingdoms.
 El dueño NO es programador: Claude es el experto. Hablar en español, claro, paso a paso.
@@ -24,7 +31,11 @@ El dueño NO es programador: Claude es el experto. Hablar en español, claro, pa
 - `wallet.js`: billetera de 💎 validada por el servidor (R4.1). `state.gems` es solo un espejo; gastar = `await walletSpend(importe, motivo, ref?)` (devuelve true/false, el juego solo entrega lo comprado si es true); ganar = `walletEarn(importe, motivo, ref?)` (se ve al instante y el servidor lo valida; cola persistente `state.walletQueue`). Admin: `walletAdminGrant`.
 - `troops.js`: entrenamiento de tropas validado por el servidor (R4.2b). Con sesión, `startTrain`/`finishTrain`/`skipTrain` de game.js pasan por `troopsStart`/`troopsClaim`/`troopsSkip` (RPC troops_train_start/claim/skip). La cola oficial vive en el servidor y se copia al juego al entrar (`troopsInit`, después de `walletInit`) y cada 3 min. `applyTrainedTroops` (game.js) entrega el lote. R4.2c: `troopsLock`/`troopsRelease` (marchas, agrupaciones, trono). R4.2d: cola de salida única `state.troopOutbox` (op: unlock | loss | pvp) con `troopsReportLoss`, `troopsReportPvp`, `troopsBuyPack`, `troopsAdminGrantAll`; `state.troops` es un ESPEJO del inventario oficial (`troopsMirror`: al entrar y cada 3 min, solo si no hay nada pendiente/en vuelo). Sin sesión (pruebas locales) todo funciona en local como siempre.
 - `admin.js`: modo Admin SOLO para cuentas en la tabla `app_admins` (se añaden desde el SQL Editor). Las funciones admin* llaman `adminAllowed()`.
-- `supabase_multiplayer_fase1.sql`, `supabase_alianzas.sql`, `supabase_prision.sql`, `supabase_reino_r1.sql`, `supabase_reino_r2.sql`, `supabase_reino_r3.sql`, `supabase_reino_r4_1.sql`, `supabase_reino_r4_2a.sql`, `supabase_reino_r4_2c.sql`, `supabase_reino_r4_2d.sql`: SQL ya aplicado (respaldo, idempotente).
+- `supabase_multiplayer_fase1.sql`, `supabase_alianzas.sql`, `supabase_prision.sql`, `supabase_reino_r1.sql`, `supabase_reino_r2.sql`, `supabase_reino_r3.sql`, `supabase_reino_r4_1.sql`, `supabase_reino_r4_2a.sql`, `supabase_reino_r4_2c.sql`, `supabase_reino_r4_2d.sql`, `supabase_reino_r4_3a.sql`: SQL ya aplicado (respaldo, idempotente).
+
+## Cómo se aplica el SQL
+- Los `supabase_*.sql` de la raíz son el respaldo/documentación de lo YA aplicado en la base. No hace falta volver a ejecutarlos (son idempotentes, pero no es necesario).
+- Un SQL nuevo se aplica una sola vez (conector de Supabase o SQL Editor) y se guarda también en la raíz con el nombre del bloque (`supabase_reino_r4_3b.sql`, etc.).
 
 ## Reglas técnicas importantes
 - Scripts clásicos (variables globales). Orden de carga: catálogos → supabase-js (CDN) → game.js → render/controles → map.js → auth.js → alliance.js → sync.js → wallet.js → troops.js → realm.js → admin.js → arranque (`walletInit` y `troopsInit` van antes de `realmOnlineInit`) (espera `window.COKAuth.ready`).
@@ -67,7 +78,18 @@ Estado: [ ] pendiente · [x] hecho
       · LÍMITE: las bajas siguen siendo calculadas por el teléfono (el servidor solo acota y aplica sobre SU inventario). Cerrar la app a mitad de un combate PvP evita informar sus bajas. Se cierra en R4.4 (combates en el servidor).
       · LÍMITE: marchas/agrupaciones/guarniciones iniciadas ANTES de R4.2c-2 no tienen escrow: al volver, el servidor no las suma y el espejo las descartaría. Solo afecta a partidas de prueba ya en curso.
       · Primera vez tras actualizar: el espejo reemplaza `state.troops` por el inventario oficial. Tropas que solo existían en localStorage (admin local, paquetes antiguos) desaparecen; las cuentas admin usan el botón «+1,000 tropas» (ahora lo concede el servidor).
-  - [ ] **R4.3 Edificios y colas** en el servidor (mejoras, tiempos y costes; así se podrán validar los precios de aceleración, hoy el servidor solo acota el máximo).
+  - [ ] **R4.3 Edificios, recursos y colas** en el servidor (el dueño eligió PRODUCCIÓN 100 % EN SERVIDOR). Mini-bloques:
+    - [x] **R4.3a SQL base** (HECHO, aplicado y probado con usuario simulado: tablas build_settings, building_rules, res_rules, player_buildings, player_resources, res_ledger; RPC res_get / res_spend / res_earn / res_admin_grant). El servidor calcula la producción con la MISMA fórmula del juego (Castillo `1+0.5L+0.15L²` + edificios `prodLevelMult×baseProd`) y la capacidad del almacén (`600 + castillo×25% + almacenes + lv×40`), acumulando por tiempo real (máx. 7 días). Primera vez: recursos (20.000 c/u), Castillo (Nv.10) y edificios acotados (admins sin tope). Multiplicadores de investigación/héroes/títulos: el teléfono los informa y el servidor los ACOTA (build_settings: prod_mult_max 4, cap_mult_max 3) hasta que investigación y héroes estén en el servidor. Motivos y topes de ganar/gastar en `res_rules`.
+    - [ ] **R4.3b Cliente de recursos** (PRÓXIMO). Crear `resources.js` (mismo estilo que `wallet.js` y `troops.js`; cargar después de troops.js y antes de realm.js; `resInit()` en el arranque de index.html tras `troopsInit`, y añadirlo al orden de carga de «Reglas técnicas»). SQL ya aplicado: `res_get(p_server, p_seed, p_mult)`, `res_spend(p_server, p_reason, p_cost, p_ref)`, `res_earn(p_server, p_reason, p_amounts, p_ref)`, `res_admin_grant(p_server, p_amount)`; todos devuelven `{res:{food,wood,stone,gold}, rates, cap, buildings, ok?, error?}`.
+      · `resInit`: llamar `res_get` con `p_seed={res:state.res, grid:[{idx,b,lv}…de state.grid]}` y `p_mult` = multiplicadores actuales (food/wood/stone/gold = `getProdRates()` ÷ producción sin bonos, `cap` = `getMaxCap()` ÷ capacidad sin bonos; mínimo 1). Copiar `res` a `state.res` (espejo) y repetir cada 3 min y al volver a la pestaña, solo si no hay envíos pendientes ni operaciones en vuelo (patrón `troopsMirrorIfSafe`).
+      · Producción en pantalla: `advanceSimulation` (index.html ~línea 5135) puede seguir sumando localmente para que se vea fluida; el servidor manda en cada refresco.
+      · Gastar: `payRes(cost)` (game.js ~2636) hoy es síncrona. Crear `resSpend(reason, cost, ref)` async (devuelve true/false) y convertir en `async` sus llamadores: construir (game.js ~3171, motivo `build`), construcción instantánea (~3341, `instant_build`), entrenar (~3476, `train`), investigar (~3834, `research`), donar a alianza (alliance.js ~424, `alliance_donate`). Solo entregar lo comprado si el servidor devolvió ok. Sin sesión: modo local de siempre.
+      · Ganar: `withdrawFromDeposit` (~3360, `gather`), `useBag` (~2384, `bag`), `tutClaim` (~1913, `quest_reward`), `buyGemPack('res')` (~3592, `gem_pack`; además el 💎 lo cobra `walletSpend`), botín PvP (~4589, `battle_loot`), reembolso (~3482, `refund`). Usar cola persistente `state.resOutbox` (como `walletQueue`/`troopOutbox`), con `ref` único por suceso; sanitizarla en `sanitizeState`.
+      · Admin: `adminAddRes` (~3611) pasa a `res_admin_grant`.
+      · Casos límite: (1) bolsas y depósito pueden superar el tope del almacén (el servidor ya lo permite); (2) la hora la pone el servidor, no `Date.now()`; (3) mostrar «sin conexión» si falla y NO entregar nada; (4) no cambiar ids ni nombres de funciones existentes.
+      · Pruebas: Node con servidor simulado (ver `troops.js` como ejemplo) + una prueba de SQL con el patrón de RLS para cualquier RPC nuevo.
+    - [ ] **R4.3c Colas de obras** (RPC build_start/claim/skip: costes y tiempos del servidor con building_rules, requisitos de Castillo, 2.ª fila; el precio de acelerar lo calcula el servidor).
+    - [ ] **R4.3d Investigación** (nodos, costes, cola) y entonces los multiplicadores dejan de ser informados por el teléfono.
   - [ ] **R4.4 Recompensas en el servidor**: cada fuente de 💎 (campaña, jefes, misiones, torre…) se calcula en el servidor y se retiran los topes provisionales.
 
 ### Bloques añadidos por el dueño
