@@ -13,7 +13,8 @@ El dueño NO es programador: Claude es el experto. Hablar en español, claro, pa
 
 ## Cómo trabajar (preferencias del dueño)
 - Trabajar por BLOQUES pequeños para no agotar el límite. Al terminar uno, seguir con el siguiente.
-- Entregar archivos COMPLETOS, nunca truncados.
+- Entregar archivos COMPLETOS, nunca truncados. Con pocos archivos, entregar solo los necesarios (en un ZIP con las rutas del repositorio) para no agotar el límite.
+- Estado del rediseño visual: ver la «Lista de control del rediseño visual» (abajo) y `ESTADO_REDISENO_VISUAL.md`. Al terminar un subbloque, marcar `[x]` ahí.
 - No cambiar ids, clases ni nombres de funciones existentes.
 - Mantener los comentarios guía (QUÉ ES / EDITAR / REEMPLAZAR / NO TOCAR) y añadirlos en código nuevo.
 - Al terminar cada bloque: probar, aplicar SQL en Supabase (conector), subir a `main` en GitHub y decir qué archivos cambiaron y qué debe probar el dueño.
@@ -160,14 +161,27 @@ Ordenar y modernizar la interfaz de Conqueror of Kingdoms para teléfonos Androi
 
 ## Entrega obligatoria de cada subbloque visual
 
-- Mantener completos y coherentes todos los archivos del proyecto; nunca entregar fragmentos como sustituto de los archivos.
+- Entregar archivos COMPLETOS (nunca fragmentos) y coherentes entre sí. Solo se entregan los archivos NECESARIOS: los que se modificaron en ese subbloque, más `ESTADO_REDISENO_VISUAL.md` y `CLAUDE.md` actualizados. No volver a incluir los que no cambiaron (el video `fondo.mp4` y las imágenes pesan mucho y agotan el límite).
+- **Marcar el avance (obligatorio):** al terminar un subbloque, poner `[x]` y la fecha en la «Lista de control» de este archivo (`CLAUDE.md`) y en `ESTADO_REDISENO_VISUAL.md`, y escribir quién lo hizo (Claude, Gemini u otra IA). Así cualquier otra IA sabe que ya está hecho y toma el primer `[ ]`. Si la prueba falla o queda a medias, NO marcarlo: dejar `[ ]` y anotar el motivo.
 - Actualizar `ESTADO_REDISENO_VISUAL.md` con: último subbloque completado, siguiente pendiente, archivos modificados, resumen, pruebas ejecutadas, pruebas no realizadas y problemas conocidos.
-- Entregar un ZIP con el proyecto completo y todos los archivos necesarios, no solo los archivos modificados. No omitir módulos, imágenes, fuentes ni otros recursos requeridos.
+- Entregar UN ZIP con esos archivos necesarios, con las mismas rutas que tienen en el repositorio (en la raíz del ZIP, sin carpeta extra), para que el dueño los suba a `main` y sustituyan a los anteriores. Excepción: V16 genera el ZIP del proyecto completo.
 - Mantener los nombres y rutas exactos que espera el proyecto/GitHub Pages.
 - Ejecutar `node --check` en todos los JavaScript modificados y las pruebas pertinentes disponibles.
 - Revisar el diff para detectar borrados o cambios accidentales.
 - Si no se puede generar un ZIP o ejecutar una prueba, decirlo claramente y no fingir que se hizo.
 - Detenerse al terminar cada subbloque y esperar la siguiente orden.
+
+## Lista de control del rediseño visual (MARCAR AL TERMINAR · para cualquier IA)
+
+> Regla: la IA que termine un subbloque cambia `[ ]` por `[x]` aquí y en `ESTADO_REDISENO_VISUAL.md`, con fecha e IA. La siguiente IA ejecuta SOLO el primer `[ ]`. Estos marcadores no tienen relación con la cola técnica R1–R6.
+
+- [x] V1 Inventario de HUD · [x] V2 Sistema visual base · [x] V3 Perfil · [x] V4 Servidor y Mi cuenta · [x] V5 Recursos · [x] V6 Mapa
+- [x] V7 Controles del mapa · [x] V8 Colas · [x] V9 Accesos laterales · [x] V10 Ventanas · [x] V11 Navegación inferior
+- [x] V12 Tutorial de la Princesa Jess (dic 2026, Claude)
+- [x] V13 Notificaciones, cofres e indicadores (dic 2026, Claude)
+- [x] V14 Adaptación a Android vertical (dic 2026, Claude)
+- [ ] V15 Integración entre módulos ← **SIGUIENTE**
+- [ ] V16 Auditoría y paquete final
 
 ## Cola independiente de subbloques visuales
 
