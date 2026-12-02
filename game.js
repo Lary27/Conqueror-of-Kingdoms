@@ -2378,6 +2378,7 @@ function isQuestClaimed(q){
   if(q.period === 'weekly') return ensureQuestStats().weekClaimed.includes(q.id);
   return state.claimedQuests.includes(q.id);
 }
+function adminAllowed(){ return false; }   // admin.js la reemplaza: solo el dueño (tabla app_admins) es admin
 let adminQuestForce = false;   // Admin: marca todas las misiones como cumplidas
 function getQuestProgress(q){
   const goal = q.amtFn ? q.amtFn() : q.amt;
@@ -3505,15 +3506,15 @@ function buyGemPack(kind){
   renderHUD();
 }
 
-function adminAddRes(){
+function adminAddRes(){ if(!adminAllowed()) return;
   RES.forEach(r => { state.res[r.id] = (state.res[r.id] || 0) + 1000000; });   // puede superar el tope del almacén
   saveState(); renderHUD(); toast('💎 +1M de cada recurso');
 }
-function adminAddBags(){
+function adminAddBags(){ if(!adminAllowed()) return;
   RES.forEach(r => BAG_SIZES.forEach(sz => addBag(r.id, sz, 1)));
   saveState(); renderHUD(); toast('🎒 +1 bolsa de cada tamaño y recurso');
 }
-function adminFinishTimers(){
+function adminFinishTimers(){ if(!adminAllowed()) return;
   let n = 0;
   [0, 1].forEach(i => { if(state.buildQueues[i]){ finishBuildTask(i); n++; } });
   TROOP_TYPES.forEach(cat => { if(state.trainQueues[cat]){ finishTrain(cat); n++; } });
@@ -3526,52 +3527,52 @@ function adminFinishTimers(){
   saveState(); renderMap(); renderHUD();
   toast(n ? `⏩ ${n} temporizador(es) terminado(s)` : '⏩ No hay temporizadores activos');
 }
-function adminCastle(v, absolute = false){
+function adminCastle(v, absolute = false){ if(!adminAllowed()) return;
   const c = state.grid.find(x => x && x.bld === 'castle');
   if(!c) return;
   c.lv = Math.max(1, Math.min(MAX_CASTLE_LV, absolute ? v : (c.lv || 1) + v));
   saveState(); renderMap(); renderHUD(); toast(`🏰 ${bldName('castle')} Nv.${c.lv}`);
 }
-function adminToggleHudBtn(){
+function adminToggleHudBtn(){ if(!adminAllowed()) return;
   const on = !document.body.classList.contains('admin-on');
   document.body.classList.toggle('admin-on', on);
   try{ localStorage.setItem('ConquerorofKingdoms_admin', on ? '1' : '0'); }catch(_){}
   renderHUD(); toast(on ? '🛠️ Botón Admin fijo en pantalla' : 'Botón Admin oculto');
 }
-function adminForceQuests(){
+function adminForceQuests(){ if(!adminAllowed()) return;
   adminQuestForce = !adminQuestForce; renderHUD();
   toast(adminQuestForce ? '📜 Todas las misiones listas para reclamar' : '📜 Misiones con progreso real');
 }
-function adminResetQuests(){
+function adminResetQuests(){ if(!adminAllowed()) return;
   const st = ensureQuestStats(); st.dayClaimed = []; st.weekClaimed = []; st.dayColiseum = 0; state.claimedQuests = [];
   saveState(); renderHUD(); toast('📜 Misiones reiniciadas (diarias, semanales y principales)');
 }
-function adminColiseumAttempts(){
+function adminColiseumAttempts(){ if(!adminAllowed()) return;
   const col = ensureColiseumState(); col.dailyAttemptsLeft = 99;
   saveState(); renderHUD(); if(typeof renderColiseumScreen === 'function') try{ renderColiseumScreen(); }catch(_){}
   toast('🏟️ 99 intentos de Coliseo');
 }
-function adminColiseumRank(r){
+function adminColiseumRank(r){ if(!adminAllowed()) return;
   const col = ensureColiseumState(); const old = col.rank;
   const other = col.bots.find(b => b.rank === r); if(other) other.rank = old;
   col.rank = r; refreshColiseumRivals(true);
   saveState(); renderHUD(); if(typeof renderColiseumScreen === 'function') try{ renderColiseumScreen(); }catch(_){}
   toast(`🏟️ Puesto del Coliseo: #${r}`);
 }
-function adminFinishMarches(){
+function adminFinishMarches(){ if(!adminAllowed()) return;
   const n = ensureMarches().length; [...state.marches].forEach(finishMarch);
   saveState(); renderMap(); renderHUD(); toast(n ? `🚩 ${n} marcha(s) completadas` : '🚩 No hay marchas activas');
 }
-function adminAllTroops(){
+function adminAllTroops(){ if(!adminAllowed()) return;
   TROOPS.forEach(t => { state.troops[t.id] = (state.troops[t.id] || 0) + 1000; });
   saveState(); renderHUD(); toast('⚔️ +1,000 tropas de cada tipo y tier');
 }
-function adminToggleSpeed(){
+function adminToggleSpeed(){ if(!adminAllowed()) return;
   DEBUG.speed = DEBUG.speed > 1 ? 1 : 100;
   document.body.classList.toggle('speed100', DEBUG.speed > 1);
   renderHUD(); toast(DEBUG.speed > 1 ? '⏩ Velocidad 100x activada' : 'Velocidad normal');
 }
-function addTestGems(){
+function addTestGems(){ if(!adminAllowed()) return;
   state.gems = (state.gems || 0) + 2000;
   saveState(); renderHUD(); toast('💎 +2,000 diamantes');
 }
@@ -4946,7 +4947,7 @@ function buyLeaderRevive(){
 }
 function useReviveFromDeposit(){ toast('❌ El Elixir de Resurrección no se guarda en el Depósito: cómpralo en la Tienda cuando tu Líder haya caído'); }
 /* Prueba (solo Admin): simula capturas para ver la Prisión */
-function adminLeaderTest(kind){
+function adminLeaderTest(kind){ if(!adminAllowed()) return;
   ensureLeaderState();
   if(kind === 'enemy'){ const t = (state.realm || []).find(x => x && x.kind === 'enemy_castle' && !(state.npcLeaders[x.id])); if(t) captureEnemyLeader(npcLeaderInfo(t), state.realm.indexOf(t)); else toast('Sin castillos enemigos libres'); }
   if(kind === 'mine'){ if(!L_ok()) return; captureMyLeader('Vex', 'WAR', 16, 'Kael'); }
@@ -5084,4 +5085,4 @@ function npcRaid(force){
   saveState(); renderHUD(); toast({capture:'⛓️ ¡Capturaron a tu Líder!', victory:'⚔️ Te asaltaron y perdiste tropas', defended:'🏰 ¡Defendiste tu castillo!'}[kind] || '⚔️ Asalto');
   return true;
 }
-function adminRaid(){ state.npcRaid.shield = 0; npcRaid(true); }
+function adminRaid(){ if(!adminAllowed()) return; state.npcRaid.shield = 0; npcRaid(true); }

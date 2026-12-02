@@ -1928,9 +1928,9 @@ const SLOT_LAYOUT = Object.keys(PLOTS).map(id => ({...PLOTS[id], plotId: id})); 
 
 
 const REALM_CORE_HALF = 3;                  // Corazón del Dominio: cuadrado de (2*3+1)=7 casillas de lado
-const REALM_RING_THICK = 5;                 // grosor de cada anillo de zona (casillas)
+const REALM_RING_THICK = 8;                 // grosor de cada anillo de zona (casillas)
 const REALM_RING_COUNT = 5;                 // 5 anillos: Nv. 5 (junto al centro) … Nv. 1 (bordes y esquinas)
-const REALM_SIZE = 2 * (REALM_CORE_HALF + REALM_RING_THICK * REALM_RING_COUNT) + 1;   // 57×57 (se calcula solo)
+const REALM_SIZE = 2 * (REALM_CORE_HALF + REALM_RING_THICK * REALM_RING_COUNT) + 1;   // 87×87 (se calcula solo) · DEBE coincidir con realm_settings (supabase_reino_r2.sql)
 const REALM_TOTAL = REALM_SIZE * REALM_SIZE;
 const REALM_CENTER = (REALM_SIZE - 1) / 2;
 const REALM_CORE = {name:'Trono del Soberano', ico:'🏛️', locked:true};   // NO capturable por ahora
@@ -1944,7 +1944,7 @@ const REALM_ZONES = Array.from({length: REALM_RING_COUNT}, (_, i) => ({
   max: REALM_CORE_HALF + (i + 1) * REALM_RING_THICK
 }));
 const REALM_RELOCATE_MAX_LV = 2;            // no se puede reubicar el castillo en zonas Nv. 3-5 ni en el centro
-const REALM_NODE_CAP = {1:5, 2:4, 3:3, 4:3, 5:2};   // nodos activos por zona y por recurso
+const REALM_NODE_CAP = {1:10, 2:8, 3:6, 4:5, 5:3};   // nodos activos por zona y por recurso
 const REALM_NODE_SPACING = 3;               // separación mínima entre nodos (casillas)
 /* ┌─ NODE_DEFS · Nodos de recursos. max = capacidad del nodo Nv. 5; Nv. 1-4 = max × NODE_LEVEL_FACTOR^(5-Nv)
    └────────────────────────────────────────────────────────── */
@@ -1995,8 +1995,8 @@ const REALM_CITIES = {};
    │ THRONE_*: se abre cada 7 días (ancla THRONE_EPOCH, UTC) y dura 2 h de batalla; luego se cierra con escudo.
    └────────────────────────────────────────────────────────── */
 const REALM_WORLD_PX = 3200;
-const REALM_VIS_K = {node:2.6, bastion:4, my_castle:3.6, ally_castle:3.4, enemy_castle:3.4, city:3.4, barb:3, core:REALM_CORE_HALF * 2 + 1};
-const REALM_HIT_PRIO = {node:0, bastion:1, my_castle:2, ally_castle:2, enemy_castle:2, city:2, barb:2};   // menor = se evalúa antes
+const REALM_VIS_K = {node:2.6, bastion:4, my_castle:3.6, ally_castle:3.4, enemy_castle:3.4, city:3.4, player_castle:3.4, barb:3, core:REALM_CORE_HALF * 2 + 1};
+const REALM_HIT_PRIO = {node:0, bastion:1, my_castle:2, ally_castle:2, enemy_castle:2, city:2, player_castle:2, barb:2};   // menor = se evalúa antes
 const THRONE_CYCLE_MS = 7 * 86400000;
 const THRONE_OPEN_MS = 2 * 3600000;
 const THRONE_EPOCH = Date.UTC(2024, 0, 1, 20, 0, 0);
@@ -2976,6 +2976,7 @@ function renderRealmTileSheet(idx){
   if(tile.kind === 'core'){ $('#sheet').innerHTML = throneSheetHtml(); return; }
   if(tile.kind === 'bastion'){ $('#sheet').innerHTML = bastionSheetHtml(tile); return; }
 
+  if(tile.kind === 'player_castle'){ $('#sheet').innerHTML = playerCastleSheetHtml(tile); return; }
   if(tile.kind === 'my_castle' || tile.kind === 'ally_castle' || tile.kind === 'enemy_castle'){ $('#sheet').innerHTML = castleSheetHtml(tile, idx); return; }
 
   if(tile.kind === 'node'){
@@ -3983,6 +3984,7 @@ function renderShopSheet(){
 }
 
 function renderAdminSheet(){
+  if(!adminAllowed()){ closeSheet(); return; }
   $('#sheet').innerHTML = `
     <div class="sh-head">
       <div class="bigico" style="background:#4b5563">🛠️</div>
@@ -4889,7 +4891,7 @@ $('#openBagsBtn').addEventListener('click', () => openDeposit());
 $('#guideBar').addEventListener('click', () => { if(typeof guideAction === 'function') guideAction(); });
 
 // Panel Admin/Debug oculto: tocar 5 veces seguidas el título (en menos de 2 s)
-try{ if(localStorage.getItem('reino4x_admin') === '1') document.body.classList.add('admin-on'); }catch(_){}
+// (el botón Admin fijo lo activa admin.js solo si la cuenta es admin)
 (function(){
   const taps = [];
   const brand = document.querySelector('.brand');
@@ -4900,6 +4902,7 @@ try{ if(localStorage.getItem('reino4x_admin') === '1') document.body.classList.a
     while(taps.length && now - taps[0] > 2000) taps.shift();
     if(taps.length >= 5){
       taps.length = 0;
+      if(!adminAllowed()) return;   // solo el dueño (admin.js)
       depositNeed = null; depositReturn = null;
       openSheet('admin');
     }
@@ -4907,9 +4910,9 @@ try{ if(localStorage.getItem('reino4x_admin') === '1') document.body.classList.a
 })();
 $('#drawerToggleBtn').addEventListener('click', toggleQueuesDrawer);
 window.throneDebug = {
-  free(){ state.throne.occupant = null; state.titles = {}; state.throne.message = null; renderMap(); renderHUD(); },   // pruebas desde la consola: mueve el reloj del juego a la apertura/cierre del Trono
-  open(){ const i = throneCycleInfo(); if(!i.open) state.clockOffsetMs = (state.clockOffsetMs || 0) + i.msLeft + 1000; tickThrone(); renderHUD(); },
-  close(){ const i = throneCycleInfo(); if(i.open) state.clockOffsetMs = (state.clockOffsetMs || 0) + i.msLeft + 1000; tickThrone(); renderHUD(); }
+  free(){ if(!adminAllowed()) return; state.throne.occupant = null; state.titles = {}; state.throne.message = null; renderMap(); renderHUD(); },   // pruebas desde la consola: mueve el reloj del juego a la apertura/cierre del Trono
+  open(){ if(!adminAllowed()) return; const i = throneCycleInfo(); if(!i.open) state.clockOffsetMs = (state.clockOffsetMs || 0) + i.msLeft + 1000; tickThrone(); renderHUD(); },
+  close(){ if(!adminAllowed()) return; const i = throneCycleInfo(); if(i.open) state.clockOffsetMs = (state.clockOffsetMs || 0) + i.msLeft + 1000; tickThrone(); renderHUD(); }
 };   // un único listener: la casilla tocada se calcula por posición
 
 document.querySelectorAll('[data-nav]').forEach(btn => {
@@ -5113,6 +5116,7 @@ toast = function(msg){
 <!-- GUÍA · sync.js: sincroniza Líder/Prisión y el Chat de Ataques con Supabase (tablas leader_events, player_leaders, attack_feed). Después de alliance.js y antes del boot. -->
 <script src="sync.js"></script>
 <script src="realm.js"></script>
+<script src="admin.js"></script>
 <script>
 
 /* ╔══════════════════════════════════════════════════════════════════════╗

@@ -20,11 +20,12 @@ El dueño NO es programador: Claude es el experto. Hablar en español, claro, pa
 - `auth.js`: login, selector de servidor. Expone `window.COKAuth = {client, ready}`.
 - `alliance.js`: sistema de alianzas/gremios (RPC de Supabase).
 - `sync.js`: sincroniza eventos de líder y feed de ataques con Supabase.
-- `realm.js`: reino online R1: casilla asignada por el servidor + escudo de novato 3 días (hora del servidor).
-- `supabase_multiplayer_fase1.sql`, `supabase_alianzas.sql`, `supabase_prision.sql`, `supabase_reino_r1.sql`: SQL ya aplicado (respaldo, idempotente).
+- `realm.js`: reino online: casilla asignada por el servidor (R1), escudo de novato 3 días con hora del servidor (R1) y castillos de otros jugadores en vivo (R2).
+- `admin.js`: modo Admin SOLO para cuentas en la tabla `app_admins` (se añaden desde el SQL Editor). Las funciones admin* llaman `adminAllowed()`.
+- `supabase_multiplayer_fase1.sql`, `supabase_alianzas.sql`, `supabase_prision.sql`, `supabase_reino_r1.sql`, `supabase_reino_r2.sql`: SQL ya aplicado (respaldo, idempotente).
 
 ## Reglas técnicas importantes
-- Scripts clásicos (variables globales). Orden de carga: catálogos → supabase-js (CDN) → game.js → render/controles → map.js → auth.js → alliance.js → sync.js → arranque (espera `window.COKAuth.ready`).
+- Scripts clásicos (variables globales). Orden de carga: catálogos → supabase-js (CDN) → game.js → render/controles → map.js → auth.js → alliance.js → sync.js → realm.js → admin.js → arranque (espera `window.COKAuth.ready`).
 - Las constantes usadas por `sanitizeState`/`loadState` deben definirse ANTES de `let state = loadState()`.
 - `saveState` pasa por `sanitizeState` y reemplaza objetos anidados: no guardar referencias viejas.
 - En comentarios de bloque nunca escribir `*/`.
@@ -47,9 +48,14 @@ El dueño NO es programador: Claude es el experto. Hablar en español, claro, pa
 Estado: [ ] pendiente · [x] hecho
 
 - [x] **R1 Castillos y escudo** (HECHO: tabla realm_castles, RPC realm_claim_castle/realm_touch_castle/realm_move_castle, realm.js; mapa fijo 57×57, zonas Nv.1→Nv.2, separación 3 casillas; la ampliación del mapa queda para cuando se llene): tabla `realm_castles` (server, user, fila, columna, nombre, nivel, poder, alianza, shield_until, last_seen); asignación de casilla libre por el servidor (RPC); escudo de novato 3 días con hora del servidor (no atacar ni ser atacado). Mapa que crece al llenarse; casilla liberada tras 30 días inactivo.
-- [ ] **R2 Jugadores en el mapa**: mostrar castillos reales con Realtime (nombre, nivel, alianza, icono de escudo).
+- [x] **R2 Jugadores en el mapa** (HECHO: mapa 87×87 con 654 casillas de rejilla paso 3 = capacidad ≥500 jugadores; config en tabla realm_settings y constantes REALM_* de index.html, deben coincidir; Realtime + refresco 90 s; ficha playerCastleSheetHtml): mostrar castillos reales con Realtime (nombre, nivel, alianza, icono de escudo).
 - [ ] **R3 Ataques validados**: asaltos entre jugadores validados por el servidor (escudo, cooldowns, resultado), reutilizando prisión y héroe líder.
 - [ ] **R4 Anti-trampa**: mover diamantes, tropas y edificios al servidor, en partes pequeñas.
 
 ### Bloques añadidos por el dueño
 (Escribir aquí nuevas ideas, una línea cada una. Ejemplo: `- [ ] **R5 Nombre**: qué debe hacer`)
+
+## Plan gratuito de Supabase (todo el proyecto es 100% gratis)
+- Realtime: ~200 conexiones simultáneas y 2 M mensajes/mes. Con 500+ jugadores registrados está bien, pero >200 conectados a la vez requeriría plan Pro.
+- Base de datos 500 MB: las tablas del juego son pequeñas. "Leaked password protection" es solo del plan Pro: ignorar ese aviso.
+- Seguridad real del estado (diamantes/tropas) llega con R4; hasta entonces el modo admin y los datos locales se protegen solo en la interfaz.

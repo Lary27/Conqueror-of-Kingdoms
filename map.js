@@ -339,6 +339,10 @@ function realmItemView(t){
   }
   if(t.kind === 'ally_castle' || t.kind === 'enemy_castle')
     return {k, cls:t.kind === 'ally_castle' ? 'rm-ally-castle' : 'rm-enemy-castle', sig:[t.kind, t.ico, t.owner, t.lv, titleSig(t.id)].join('|'), html:L(t.ico, `<span class="rm-lbl">${String(t.owner || '').split(' ')[0]}</span><span class="rm-lbl sub">Nv.${t.lv}</span>` + titleBadge(t.id))};
+  if(t.kind === 'player_castle'){   // R2: castillo de otro jugador real (viene de Supabase)
+    const shield = typeof realmTileShielded === 'function' && realmTileShielded(t), mine = state.guild && state.guild.id && t.tag && state.guild.tag === t.tag;
+    return {k, cls:mine ? 'rm-ally-castle' : 'rm-enemy-castle', sig:['pc', t.owner, t.lv, t.tag, shield ? 1 : 0].join('|'), html:L(shield ? '🛡️' : '🏰', `<span class="rm-lbl">${esc(String(t.owner || '').slice(0, 14))}</span><span class="rm-lbl sub">${t.tag ? '[' + esc(t.tag) + '] ' : ''}Nv.${t.lv}</span>`)};
+  }
   if(t.kind === 'node') return {k, cls:'rm-node', sig:['n', t.ico, t.lv, t.marchId ? 1 : 0].join('|'), html:L(t.ico, `<span class="rm-lbl">${t.marchId ? '⏳' : 'Nv.' + t.lv}</span>`)};
   if(t.kind === 'barb') return {k, cls:'rm-barb', sig:['b', t.ico, t.lv].join('|'), html:L(t.ico, `<span class="rm-lbl">Nv.${t.lv}</span>`)};
   if(t.kind === 'city') return {k, cls:'rm-ally-castle', sig:['c', t.ico, t.lv].join('|'), html:L(t.ico || '🏙️', `<span class="rm-lbl">Nv.${t.lv || 1}</span>`)};
