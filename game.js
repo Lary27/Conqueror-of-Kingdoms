@@ -781,7 +781,7 @@ function updateTitleCoords(){
 /* ---------- Recompensas ---------- */
 function applySpeedupBank(){   // los aceleradores banqueados reducen las obras/investigación activas (siempre dejan ≥1 s)
   let secs = (state.speedupMin || 0) * 60; if(secs <= 0) return;
-  [...(state.buildQueues || []), state.research].forEach(q => { if(q && q.rem > 1 && secs > 0){ const u = Math.min(q.rem - 1, secs); q.rem -= u; secs -= u; } });
+  [...((typeof resServerMode === 'function' && resServerMode()) ? [] : (state.buildQueues || [])), state.research].forEach(q =>   /* R4.3c-2: en modo servidor las obras no se aceleran en local */ { if(q && q.rem > 1 && secs > 0){ const u = Math.min(q.rem - 1, secs); q.rem -= u; secs -= u; } });
   state.speedupMin = secs / 60;
 }
 function grantReward(r){
@@ -2688,6 +2688,7 @@ function isPlotBusy(idx){
 function finishBuildTask(qIdx){
   const task = state.buildQueues[qIdx];
   if(!task) return;
+  if(typeof resServerMode === 'function' && resServerMode()){ buildClaim(); return; }   // R4.3c-2: el SERVIDOR decide si ya terminó y sube el nivel
   state.buildQueues[qIdx] = null;
   const cell = state.grid[task.idx];
   if(cell){
@@ -3169,6 +3170,16 @@ async function startBuild(idx, bldId){
     openDepositFor(cost);
     return;
   }
+  if(resServerMode()){   // R4.3c-2: el SERVIDOR cobra, pone la hora de fin y guarda la obra (no se descuenta nada aquí)
+    const sd = await buildStart(idx, bldId, {instant:false});
+    if(!sd) return;
+    if(!sd.ok){ toast(`⚠️ ${buildErrorText(sd)}`); if(sd.error === 'insufficient_resources') openDepositFor(cost); renderHUD(); return; }
+    if(bldId === 'warhall') state.combatBooks = Math.max(0, (state.combatBooks||0) - getSpecialItemCost('warhall', targetLv));
+    if(bldId === 'treasury') state.vaultSeals = Math.max(0, (state.vaultSeals||0) - getSpecialItemCost('treasury', targetLv));
+    state.mapView = 'castle';
+    saveState(); closeSheet(); renderMap(); renderHUD();
+    return;
+  }
   if(!(await resSpend('build', cost))) return;   // R4.3b: el servidor cobra ANTES de empezar la obra
   if(state.buildQueues[qIdx] || isPlotBusy(idx)){ resRefund(cost); toast('⏳ Esa obra ya estaba ocupada: recursos devueltos'); renderHUD(); return; }   // algo cambió durante la espera
   if(bldId === 'warhall') state.combatBooks = Math.max(0, (state.combatBooks||0) - getSpecialItemCost('warhall', targetLv));
@@ -3203,6 +3214,13 @@ async function skipBuildQueue(qIdx){
     toast(`💎 Necesitas ${gemCost} diamantes para omitir`);
     return;
   }
+  if(resServerMode()){   // R4.3c-2: el servidor calcula el precio, cobra los 💎 y termina la obra
+    const sd = await buildSkip(qIdx);
+    if(!sd) return;
+    if(!sd.ok) toast(`⚠️ ${buildErrorText(sd)}`);
+    saveState(); renderMap(); renderHUD();
+    return;
+  }
   if(!(await walletSpend(gemCost, 'speedup'))) return;
   if(state.buildQueues[qIdx] !== task) return;
   task.rem = 0;
@@ -3219,6 +3237,13 @@ async function unlockRow2(){
   }
   if((state.gems || 0) < ROW2_GEM_COST){
     toast(`💎 Necesitas ${ROW2_GEM_COST} diamantes`);
+    return;
+  }
+  if(resServerMode()){   // R4.3c-2: el servidor comprueba Castillo Nv. 10 y cobra los 💎
+    const sd = await buildUnlockRow2();
+    if(!sd) return;
+    if(!sd.ok){ toast(`⚠️ ${buildErrorText(sd)}`); return; }
+    saveState(); toast('🎉 ¡Segunda fila de construcción desbloqueada!'); renderHUD();
     return;
   }
   if(!(await walletSpend(ROW2_GEM_COST, 'row2_unlock'))) return;
@@ -3337,6 +3362,18 @@ async function instantBuildOrUpgrade(idx, bldId){
   const gemCost = getInstantGemCost(cost, dur);
   if((state.gems || 0) < gemCost){
     toast(`💎 Necesitas ${gemCost} diamantes para completar ahora`);
+    return;
+  }
+  if(resServerMode()){   // R4.3c-2: el servidor cobra recursos y 💎 en la misma operación y sube el nivel
+    const sd = await buildStart(idx, bldId, {instant:true});
+    if(!sd) return;
+    if(!sd.ok){ toast(`⚠️ ${buildErrorText(sd)}`); if(sd.error === 'insufficient_resources') openDepositFor(cost); renderHUD(); return; }
+    if(bldId === 'warhall') state.combatBooks = Math.max(0, (state.combatBooks||0) - getSpecialItemCost('warhall', targetLv));
+    if(bldId === 'treasury') state.vaultSeals = Math.max(0, (state.vaultSeals||0) - getSpecialItemCost('treasury', targetLv));
+    state.mapView = 'castle';
+    saveState(); closeSheet();
+    toast(`⚡ ${BLD[bldId].name} Nv.${targetLv} completado al instante`);
+    renderMap(); renderHUD();
     return;
   }
   if(!(await resSpend('instant_build', cost))) return;   // R4.3b: primero los recursos (servidor)…
@@ -3625,7 +3662,7 @@ function adminAddBags(){ if(!adminAllowed()) return;
 }
 function adminFinishTimers(){ if(!adminAllowed()) return;
   let n = 0;
-  [0, 1].forEach(i => { if(state.buildQueues[i]){ finishBuildTask(i); n++; } });
+  if(!(typeof resServerMode === 'function' && resServerMode())) [0, 1].forEach(i => { if(state.buildQueues[i]){ finishBuildTask(i); n++; } });   // R4.3c-2: en modo servidor las obras se aceleran con 💎
   TROOP_TYPES.forEach(cat => { if(state.trainQueues[cat]){ finishTrain(cat); n++; } });
   if(state.research){ finishResearch(); n++; }
   if(state.techCooldowns){
