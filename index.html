@@ -1464,6 +1464,64 @@ input,textarea{user-select:text;-webkit-user-select:text;touch-action:auto}
   .res-grid .chip .top{font-size:var(--ui-fs-sm)}
   .res-grid .chip .top>span:first-child{font-size:13px}
 }
+
+/* ───────── 1.14 · ÁREA CENTRAL DEL MAPA (V6 del rediseño de HUD) ─────────
+   QUÉ ES:        El escenario (.stage) que contiene #viewport > #world > #map. Aquí solo se mejora el marco: fondo continuo para que no se vea «vacío» al alejar el zoom, viñeta suave que centra la mirada en el castillo y barra guía más compacta para dejar más alto al mapa.
+   ✏️ EDITAR:      Colores del fondo y la viñeta aquí. El tamaño del mapa NO se decide aquí: map.js lo calcula con el tamaño real de #viewport (ResizeObserver), así que el mapa se adapta solo.
+   ↕️ MOVER:       Después de 1.3. No reordenar.
+   NO TOCAR:      #viewport, #world, #map, #castleLifeLayer, sus tamaños (1120 px/padding/borde), transform, will-change ni pointer-events: map.js (cámara, zoom, selección, parches de pintado) depende de ellos. */
+.stage{background:
+  radial-gradient(ellipse at 50% 42%,rgba(255,236,170,.07) 0%,transparent 55%),
+  radial-gradient(circle at 12% 88%,rgba(28,92,120,.28) 0%,transparent 42%),
+  radial-gradient(circle at 88% 12%,rgba(28,92,120,.2) 0%,transparent 40%),
+  radial-gradient(circle at 50% 45%,#23422f 0%,#12241b 70%,#0b1410 100%)}
+.stage::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;box-shadow:inset 0 0 38px 6px rgba(4,9,14,.55)}
+.guide-bar{padding:4px var(--ui-sp-4);line-height:1.2}
+
+/* ───────── 1.15 · CONTROLES DEL MAPA (V7 del rediseño de HUD) ─────────
+   QUÉ ES:        Grupo inferior del mapa: [🎯 Centrar][+][−][1x] en una píldora abajo a la derecha (.zoom-hud) y el botón Ciudad⇄Reino (#realmSwitchBtn) abajo a la izquierda. Antes eran 3 columnas verticales que competían con los botones de la derecha.
+   ✏️ EDITAR:      Tamaños/posición aquí. Los eventos viven en map.js (zoomInBtn, zoomOutBtn, zoomResetBtn, centerCastleBtn, realmSwitchBtn): no cambian.
+   ↕️ MOVER:       Después de 1.3, 1.9 y del bloque de zoom (última regla gana).
+   NO TOCAR:      Los ids de los 5 botones ni el texto data-t del botón Centrar (se oculta solo visualmente). body.tut-lock sigue ocultando .zoom-hud y .realm-switch-btn. */
+.zoom-hud{flex-direction:row;align-items:center;gap:var(--ui-sp-2);right:max(8px,var(--ui-safe-r));bottom:8px;padding:var(--ui-sp-1);border-radius:var(--ui-r-lg);background:rgba(8,13,24,.82);border:var(--ui-bw) solid var(--ui-line);box-shadow:var(--ui-shadow-2)}
+.zoom-hud .zoom-btn,.zoom-hud .side-btn{width:var(--ui-touch);height:var(--ui-touch);min-width:0;padding:0;border-radius:var(--ui-r-md);flex:none;justify-content:center;font-size:var(--ui-fs-lg)}
+.zoom-hud .zoom-btn:active,.zoom-hud .side-btn:active{transform:scale(.94)}
+.zoom-hud .side-btn>span:first-child{font-size:20px;line-height:1}
+.zoom-hud .side-btn>span:not(:first-child){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}   /* etiqueta «Centrar» solo para lectores de pantalla; el icono 🎯 y el title la sustituyen */
+.realm-switch-btn{left:max(8px,var(--ui-safe-l));right:auto;bottom:8px;min-height:var(--ui-touch);padding:var(--ui-sp-2) var(--ui-sp-4);border-radius:var(--ui-r-lg);font-size:var(--ui-fs-sm)}
+@media (max-width:359px){
+  .zoom-hud{gap:var(--ui-sp-1)}
+  .zoom-hud .zoom-btn,.zoom-hud .side-btn{width:40px;height:40px}
+  .realm-switch-btn{padding:var(--ui-sp-2) var(--ui-sp-3)}
+}
+
+/* ───────── 1.16 · COLAS Y ACTIVIDADES EN CURSO (V8 del rediseño de HUD) ─────────
+   QUÉ ES:       Panel de actividades (Construyendo / Entrenando / Investigando) según la imagen de referencia.
+   EDITAR:       Colores y tamaños aquí; textos en qdRows() (JS).
+   REEMPLAZAR:   Este bloque entero (las reglas viejas .qd-item/.qd-tab ya no se usan).
+   NO TOCAR:     #queuesDrawer, #queuesPanelContent, #drawerToggleBtn (ids usados por JS y por el tutorial). */
+.queues-drawer{left:8px;flex-direction:column;align-items:stretch;width:262px;max-width:calc(100vw - 64px)}
+.queues-panel{width:auto;max-width:none;max-height:calc(100dvh - 330px);padding:6px 6px 4px;border:1.5px solid rgba(214,170,80,.6);border-bottom:0;border-radius:12px 12px 0 0;background:linear-gradient(180deg,rgba(12,24,48,.94),rgba(8,16,34,.95));box-shadow:0 8px 22px rgba(0,0,0,.55);-webkit-overflow-scrolling:touch}
+.qd-row{display:grid;grid-template-columns:46px 1fr 40px;gap:7px;align-items:center;padding:5px 2px;border-bottom:1px solid rgba(214,170,80,.16)}
+.qd-row:last-of-type{border-bottom:0}
+.qd-thumb{width:46px;height:46px;padding:0;border-radius:8px;background:radial-gradient(circle at 50% 35%,#2a3b5c,#0e1830);border:1.5px solid rgba(214,170,80,.7);display:flex;align-items:center;justify-content:center;font-size:24px;box-shadow:inset 0 0 8px rgba(0,0,0,.5)}
+.qd-row.build .qd-thumb{border-color:#e9b949}
+.qd-info{min-width:0}
+.qd-t1{font-size:12.5px;font-weight:800;color:#f3e3b3;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qd-t2{font-size:11.5px;font-weight:600;color:#cfd8ea;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qd-t3{font-size:11.5px;font-weight:700;color:#a7f3c0;line-height:1.2;font-variant-numeric:tabular-nums}
+.qd-pbar{height:5px;border-radius:3px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.1);overflow:hidden;margin-top:2px}
+.qd-pbar span{display:block;height:100%;width:4%;background:linear-gradient(90deg,#4ade80,#16a34a);transition:width .9s linear}
+.qd-speed{width:40px;height:44px;padding:0;border-radius:8px;border:1.5px solid #7cc4ff;background:linear-gradient(180deg,#2f7be0,#1648a8);color:#fff;font-size:22px;font-weight:900;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.45)}
+.qd-speed:active,.qd-thumb:active{filter:brightness(1.25)}
+.qd-row.idle{display:block;padding:8px 6px}
+.qd-free{display:block;width:100%;margin:4px 0 2px;padding:7px 8px;min-height:36px;border-radius:8px;border:1px dashed rgba(214,170,80,.5);background:rgba(255,255,255,.04);color:#e5d3a0;font-size:11.5px;font-weight:700;text-align:left}
+.drawer-toggle-btn{margin-top:0;width:100%;height:36px;padding:0 12px;border:1.5px solid rgba(214,170,80,.6);border-radius:0 0 12px 12px;background:linear-gradient(180deg,rgba(18,32,60,.97),rgba(9,18,38,.97));color:#f3e3b3;font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:space-between;box-shadow:0 8px 18px rgba(0,0,0,.5)}
+.queues-drawer.collapsed .drawer-toggle-btn{border-radius:12px;width:auto;align-self:flex-start;gap:10px}
+.qd-chev{font-size:16px;font-weight:900;color:#e9b949;display:inline-block;transform:rotate(180deg);transition:transform .2s}
+.queues-drawer.collapsed .qd-chev{transform:rotate(0deg)}
+@media (max-width:359px){.queues-drawer{width:236px}.qd-row{grid-template-columns:42px 1fr 38px}.qd-thumb{width:42px;height:42px;font-size:21px}}
+@media (prefers-reduced-motion:reduce){.qd-pbar span,.qd-chev{transition:none}}
 </style>
 
 </head>
@@ -1505,17 +1563,13 @@ input,textarea{user-select:text;-webkit-user-select:text;touch-action:auto}
   </div>
 
   <main class="stage" id="stage">
-    <aside class="queues-drawer collapsed" id="queuesDrawer">
+    <aside class="queues-drawer" id="queuesDrawer">
       <div class="queues-panel" id="queuesPanelContent"></div>
-      <button type="button" class="drawer-toggle-btn" id="drawerToggleBtn" data-t-title="drawer_title">▶</button>
+      <button type="button" class="drawer-toggle-btn" id="drawerToggleBtn" data-t-title="drawer_title"><span class="qd-foot-t" id="qdFootText">Cola de construcción: 0/1</span><span class="qd-chev" id="qdChev">⌃</span></button>
     </aside>
 
     <div id="kingBanner" onclick="openKingMessage()"></div>
     <div class="right-hud">
-      <button type="button" class="side-btn" id="centerCastleBtn" data-t-title="center_title">
-        <span>🎯</span>
-        <span data-t="center_btn"></span>
-      </button>
       <button type="button" class="side-btn" id="openQuestsBtn" title="Misiones" onclick="openSheet('quests')">
         <span>📜</span>
         <span>Misiones</span>
@@ -1547,6 +1601,11 @@ input,textarea{user-select:text;-webkit-user-select:text;touch-action:auto}
 
     
     <div class="zoom-hud">
+      <!-- V7: «Centrar» se movió aquí desde .right-hud (mismo id, mismas clases, mismo evento en map.js). Se oculta con el tutorial igual que antes. -->
+      <button type="button" class="side-btn zoom-center" id="centerCastleBtn" data-t-title="center_title">
+        <span>🎯</span>
+        <span data-t="center_btn"></span>
+      </button>
       <button type="button" class="zoom-btn" id="zoomInBtn" data-t-title="zoom_in_title">+</button>
       <button type="button" class="zoom-btn" id="zoomOutBtn" data-t-title="zoom_out_title">−</button>
       <button type="button" class="zoom-btn" id="zoomResetBtn" data-t-title="zoom_reset_title">1x</button>
@@ -3199,83 +3258,71 @@ function renderRealmTileSheet(idx){
 
 
 
+/* ┌─ GUÍA · COLAS Y ACTIVIDADES (V8 del rediseño de HUD)
+   │ QUÉ ES:       Panel superior izquierdo con las actividades EN CURSO: Construyendo, Entrenando, Investigando (y marchas).
+   │ ✏️ EDITAR:     Textos de los títulos (qdRows) y el CSS «1.16 · COLAS Y ACTIVIDADES».
+   │ 🔁 REEMPLAZAR: renderQueuesDrawer() por otra que escriba en #queuesPanelContent y #qdFootText.
+   │ ⛔ NO TOCAR:   state.buildQueues / trainQueues / research / marches (son la verdad del juego) ni los ids del panel.
+   │ NOTA:         La estructura solo se redibuja si cambia; cada segundo solo se actualizan tiempo y barra (así no se pierden toques).
+   └────────────────────────────────────────────────────────── */
+function qdRows(){
+  const rows = [];
+  (state.buildQueues || []).forEach((q, slot) => {
+    if(!q || !BLD[q.bld]) return;
+    rows.push({k:'b'+slot, kind:'build', ico:BLD[q.bld].ico, title:'Construyendo', name:`${BLD[q.bld].name} (Lv.${q.targetLv})`, rem:q.rem, total:q.total, go:`openSheet('queues')`});
+  });
+  TROOP_TYPES.forEach(cat => {
+    const tq = state.trainQueues[cat];
+    if(!tq) return;
+    const t = TROOPS.find(x => x.id === tq.troopId);
+    rows.push({k:'t'+cat, kind:'train', ico:(t && t.ico) || TROOP_TYPE_INFO[cat].ico, title:'Entrenando', name:`${t ? t.name : TROOP_TYPE_INFO[cat].name} x ${tq.qty}`, rem:tq.rem, total:tq.total, go:`openSheet('queues')`});
+  });
+  if(state.research){
+    const n = BRANCH_NODES.find(x => x.id === state.research.nodeId) || {};
+    rows.push({k:'r', kind:'research', ico:'📖', title:'Investigando', name:`${n.name || 'Tecnología'}${state.research.nextLv ? ' (Nv.' + state.research.nextLv + ')' : ''}`, rem:state.research.rem, total:state.research.total, go:`openSheet('tech')`});
+  }
+  return rows;
+}
 function renderQueuesDrawer(){
   const panel = $('#queuesPanelContent');
   if(!panel) return;
-  const castleLv = getCastleLv();
-  const q1 = state.buildQueues[0];
-  const q2 = state.buildQueues[1];
-  const labCell = state.grid.findIndex(c => c && c.bld === 'techlab');
-
-  const q1Pct = q1 ? Math.max(4, Math.min(100, Math.round((1 - q1.rem / Math.max(1, q1.total)) * 100))) : 0;
-  const q2Pct = q2 ? Math.max(4, Math.min(100, Math.round((1 - q2.rem / Math.max(1, q2.total)) * 100))) : 0;
-
-  panel.innerHTML = `
-    <div class="qd-tabs">
-      <button type="button" class="qd-tab ${queuesDrawerTab==='recinto'?'active':''}" onclick="queuesDrawerTab='recinto';renderQueuesDrawer()">Recinto</button>
-      <button type="button" class="qd-tab ${queuesDrawerTab==='mundo'?'active':''}" onclick="queuesDrawerTab='mundo';renderQueuesDrawer()">Mundo</button>
-    </div>
-
-    ${queuesDrawerTab === 'recinto' ? `
-      <div class="qd-sec">🏛️ Edificio</div>
-      <div class="qd-item">
-        <div class="qd-ico">🔨</div>
-        <div class="qd-mid">
-          <div class="qd-title">${q1 ? `Mejorando ${BLD[q1.bld].name}` : 'Fila 1 · Inactivo'}</div>
-          ${q1 ? `<div class="qd-bar"><span style="width:${q1Pct}%"></span><b>${fmtTime(q1.rem)}</b></div>` : `<div class="qd-sub">Disponible</div>`}
+  const rows = qdRows();
+  const slots = state.row2Unlocked ? 2 : 1;
+  const used = (state.buildQueues || []).filter(Boolean).length;
+  const marches = (state.marches || []).length;
+  const freeBuild = used < slots;
+  // estructura: solo cambia al empezar/terminar una actividad
+  const key = rows.map(r => r.k + '|' + r.name).join(';') + '#' + (freeBuild ? 1 : 0) + '#' + marches;
+  if(panel._qk !== key){
+    panel._qk = key;
+    panel.innerHTML = rows.map(r => `
+      <div class="qd-row ${r.kind}" data-qk="${r.k}">
+        <button type="button" class="qd-thumb" onclick="${r.go}" aria-label="${esc(r.title)}"><span>${r.ico}</span></button>
+        <div class="qd-info">
+          <div class="qd-t1">${r.title}</div>
+          <div class="qd-t2">${esc(r.name)}</div>
+          <div class="qd-t3" data-qt>0:00</div>
+          <div class="qd-pbar"><span data-qb></span></div>
         </div>
-        <button type="button" class="qd-go" onclick="${q1 ? `openSheet('plot', ${q1.idx})` : `openSheet('build')`}">↪</button>
-      </div>
-
-      <div class="qd-item">
-        <div class="qd-ico gold">🔨</div>
-        <div class="qd-mid">
-          <div class="qd-title">${q2 ? `Mejorando ${BLD[q2.bld].name}` : (state.row2Unlocked ? 'Fila 2 · Inactivo' : 'Fila 2 · Bloqueada')}</div>
-          ${q2
-            ? `<div class="qd-bar"><span style="width:${q2Pct}%"></span><b>${fmtTime(q2.rem)}</b></div>`
-            : `<div class="qd-sub">${state.row2Unlocked ? 'Disponible' : `Cast. Nv.10 (${castleLv}/10) + 2,000💎`}</div>`}
-        </div>
-        <button type="button" class="qd-go" onclick="${q2 ? `openSheet('plot', ${q2.idx})` : (state.row2Unlocked ? `openSheet('build')` : `unlockRow2()`)}">↪</button>
-      </div>
-
-      <div class="qd-sec">🪖 Entrenamiento</div>
-      ${TROOP_TYPES.map(cat => {
-        const tq = state.trainQueues[cat];
-        const ti = TROOP_TYPE_INFO[cat];
-        const pct = tq ? Math.max(4, Math.min(100, Math.round((1 - tq.rem / Math.max(1, tq.total)) * 100))) : 0;
-        const has = countBuildingsOfType(ti.bld) > 0;
-        return `<div class="qd-item">
-          <div class="qd-ico">${ti.ico}</div>
-          <div class="qd-mid">
-            <div class="qd-title">${ti.name}</div>
-            ${tq ? `<div class="qd-bar"><span style="width:${pct}%"></span><b>${fmtTime(tq.rem)}</b></div>`
-                 : `<div class="qd-sub">${has ? 'Inactivo' : (castleLv < BARRACKS_UNLOCK_CASTLE ? `Cuartel desde Cast. Nv.${BARRACKS_UNLOCK_CASTLE}` : 'Construye Cuartel')}</div>`}
-          </div>
-          <button type="button" class="qd-go" onclick="state.armyFilter='${cat}';openSheet('army')">↪</button>
-        </div>`;
-      }).join('')}
-
-      <div class="qd-sec">⚛️ Tecnología</div>
-      <div class="qd-item">
-        <div class="qd-ico">🔬</div>
-        <div class="qd-mid">
-          <div class="qd-title">${labCell >= 0 ? `Centro de Tec. Nv.${getTechLabLv()}` : 'Sin laboratorio'}</div>
-          <div class="qd-sub">${state.research ? `🔬 ${(BRANCH_NODES.find(n => n.id === state.research.nodeId) || {}).name || ''} · ${fmtTime(state.research.rem)}` : (labCell >= 0 ? 'Listo para investigar' : 'Construye Centro de Tec.')}</div>
-        </div>
-        <button type="button" class="qd-go" onclick="${labCell >= 0 ? `openSheet('tech')` : `openSheet('build')`}">↪</button>
-      </div>
-    ` : `
-      <div class="qd-sec">🌍 Marchas en el Mundo</div>
-      <div class="qd-item">
-        <div class="qd-ico">⚔️</div>
-        <div class="qd-mid">
-          <div class="qd-title">Escuadrón de Marcha</div>
-          <div class="qd-sub">${getTotalTroops() > 0 ? `${getTotalTroops()} tropas disponibles` : 'Entrena tropas para combatir'}</div>
-        </div>
-        <button type="button" class="qd-go" onclick="openSheet('combat')">↪</button>
-      </div>
-    `}
-  `;
+        <button type="button" class="qd-speed" onclick="${r.go}" aria-label="Acelerar">»</button>
+      </div>`).join('')
+      + (rows.length === 0 ? `<div class="qd-row idle"><div class="qd-info"><div class="qd-t2">Sin actividades en curso</div></div></div>` : '')
+      + (freeBuild ? `<button type="button" class="qd-free" onclick="openSheet('build')">🏗️ Constructor libre · toca para construir</button>` : '')
+      + (marches > 0 ? `<button type="button" class="qd-free" onclick="openSheet('combat')">🚩 Marchas en el mundo: ${marches}/${MARCH_SLOTS}</button>` : '');
+  }
+  rows.forEach(r => {
+    const el = panel.querySelector(`[data-qk="${r.k}"]`);
+    if(!el) return;
+    const t = el.querySelector('[data-qt]'), bar = el.querySelector('[data-qb]');
+    const txt = fmtClock(r.rem);
+    if(t && t._v !== txt){ t._v = txt; t.textContent = txt; }
+    const pct = Math.max(4, Math.min(100, Math.round((1 - r.rem / Math.max(1, r.total)) * 100)));
+    if(bar && bar._v !== pct){ bar._v = pct; bar.style.width = pct + '%'; }
+  });
+  // pie / botón de contraer: «Cola de construcción: usadas/total»
+  const ft = $('#qdFootText');
+  const ftxt = `Cola de construcción: ${used}/${slots}`;
+  if(ft && ft._v !== ftxt){ ft._v = ftxt; ft.textContent = ftxt; }
 }
 
 function updateBusyTags(){
@@ -4954,7 +5001,7 @@ function toggleQueuesDrawer(){
   const dr = $('#queuesDrawer');
   const btn = $('#drawerToggleBtn');
   if(dr) dr.classList.toggle('collapsed', !queuesDrawerOpen);
-  if(btn) btn.textContent = queuesDrawerOpen ? '◀' : '▶';
+  if(btn) btn.classList.toggle('open', queuesDrawerOpen);
   if(queuesDrawerOpen) renderQueuesDrawer();
 }
 
@@ -5087,6 +5134,7 @@ $('#guideBar').addEventListener('click', () => { if(typeof guideAction === 'func
   }
 })();
 $('#drawerToggleBtn').addEventListener('click', toggleQueuesDrawer);
+queuesDrawerOpen = true;   // V8: el panel de actividades arranca abierto (como la imagen de referencia); el pie lo contrae
 window.throneDebug = {
   free(){ if(!adminAllowed()) return; state.throne.occupant = null; state.titles = {}; state.throne.message = null; renderMap(); renderHUD(); },   // pruebas desde la consola: mueve el reloj del juego a la apertura/cierre del Trono
   open(){ if(!adminAllowed()) return; const i = throneCycleInfo(); if(!i.open) state.clockOffsetMs = (state.clockOffsetMs || 0) + i.msLeft + 1000; tickThrone(); renderHUD(); },

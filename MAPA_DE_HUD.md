@@ -48,9 +48,9 @@ Capas internas, todas `position:absolute` sobre el mapa:
 | `#viewport` > `#world` > `#map`, `#castleLifeLayer` | `inset:0`; `.life-layer` z5 `pointer-events:none` | Mapa dinámico (grid 11×11 en ciudad, reino 87×87). **No tocar su lógica.** |
 | `aside#queuesDrawer.queues-drawer.collapsed` | `top:8; left:0; z11; pointer-events:none` (hijos `auto`) | Panel `#queuesPanelContent` (270 px, pestañas Recinto/…) + pestaña `#drawerToggleBtn` (26×48, `margin-top:84px`). Render: `renderQueuesDrawer` (3047). Toggle: `toggleQueuesDrawer` (4795). |
 | `#kingBanner` | `top:8; left:50%; z12` | Aviso del Rey, `updateKingBanner` (game.js 868). Oculto por defecto. |
-| `.right-hud` | `top:8; right:8; z9`, columna | Botones `.side-btn`: `#centerCastleBtn` 🎯, `#openQuestsBtn` 📜 (`#questHudBadge`), `#openMailBtn` ✉️ (`#mailHudBadge`), `#openRallyBtn` 🚩 (`#rallyHudBadge`), `#openChatBtn` 💬, `#adminHudBtn` 🛠️ (solo con `body.admin-on`), `#openBagsBtn` 🎒 (oculto por CSS línea 1104, se dispara desde `#navBags`). |
-| `.zoom-hud` | `bottom:56; right:8; z10` | `#zoomInBtn`, `#zoomOutBtn`, `#zoomResetBtn` (listeners en map.js). |
-| `#realmSwitchBtn.realm-switch-btn` | `bottom:10; right:10; z10` | Ciudad⇄Reino (`#realmSwitchIco`, `#realmSwitchLbl`); listener map.js 655. |
+| `.right-hud` | `top:8; right:8; z9`, columna | Botones `.side-btn` (V7: `#centerCastleBtn` ya no está aquí, está en `.zoom-hud`): `#openQuestsBtn` 📜 (`#questHudBadge`), `#openMailBtn` ✉️ (`#mailHudBadge`), `#openRallyBtn` 🚩 (`#rallyHudBadge`), `#openChatBtn` 💬, `#adminHudBtn` 🛠️ (solo con `body.admin-on`), `#openBagsBtn` 🎒 (oculto por CSS línea 1104, se dispara desde `#navBags`). |
+| `.zoom-hud` | V7: `bottom:8; right:8; z10`, fila horizontal | `#centerCastleBtn` 🎯, `#zoomInBtn`, `#zoomOutBtn`, `#zoomResetBtn` (listeners en map.js). |
+| `#realmSwitchBtn.realm-switch-btn` | V7: `bottom:8; left:8; z10` | Ciudad⇄Reino (`#realmSwitchIco`, `#realmSwitchLbl`); listener map.js 655. |
 | `.queues-box` | — | **CSS huérfano**: no existe HTML ni JS que lo use (línea 69, 7 clases `.q-*`). No borrar sin autorización; documentado. |
 
 ### 2.3 Barra guía `#guideBar.guide-bar` (hermana de `.stage`, z9)
@@ -119,3 +119,6 @@ Texto de siguiente paso; `updateGuide` (3136). Clicable (`cursor:pointer`).
 
 ## 8. Qué NO existe (no inventar)
 Sistema VIP real (solo marcador «Próximamente»), nivel y EXP del jugador, selector/indicador de servidor dentro de `index.html` (el nombre del servidor solo aparece en el panel de `#cok-account-panel`), botones de «Eventos», «Recompensas», «Correo» distinto de «Buzón», botón «Reino» separado en la nav (el cambio Ciudad⇄Reino es `#realmSwitchBtn`), ni nav «Más» o «Ejército» en la barra inferior (Ejército es una hoja `openSheet('army')`).
+
+## 9. Actualización V8 (colas)
+`#queuesDrawer` ahora: `#queuesPanelContent` (filas `.qd-row` Construyendo/Entrenando/Investigando creadas por `qdRows()`/`renderQueuesDrawer()`) + `#drawerToggleBtn` como pie («Cola de construcción: n/m», `#qdFootText`, `#qdChev`). Abierto por defecto (`queuesDrawerOpen = true` en index.html). Ya no hay pestañas Recinto/Mundo. Ancho 262 px a `left:8px`.

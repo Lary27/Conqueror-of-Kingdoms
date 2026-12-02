@@ -4,15 +4,43 @@
 > No refleja ni modifica el estado de los bloques técnicos R1–R6.
 
 ## Resumen
-- **Último subbloque completado:** V5 — Barra de recursos
-- **Siguiente pendiente:** V6 — Área central del mapa
-- Subbloques: V1 [x] · V2 [x] · V3 [x] · V4 [x] · V5 [x] · V6 [ ] · V7 [ ] · V8 [ ] · V9 [ ] · V10 [ ] · V11 [ ] · V12 [ ] · V13 [ ] · V14 [ ] · V15 [ ] · V16 [ ]
+- **Último subbloque completado:** V8 — Colas y actividades en curso
+- **Siguiente pendiente:** V9 — Accesos laterales
+- Subbloques: V1 [x] · V2 [x] · V3 [x] · V4 [x] · V5 [x] · V6 [x] · V7 [x] · V8 [x] · V9 [ ] · V10 [ ] · V11 [ ] · V12 [ ] · V13 [ ] · V14 [ ] · V15 [ ] · V16 [ ]
 
 ## Cambio extra pedido por el dueño (antes de V2): VIP «Próximamente»
 - Autorizado expresamente por el dueño; excepción a la regla 7 (no inventar elementos).
 - `game.js`: en `openProfile()` se añadió la fila «👑 VIP · Próximamente» y el botón «👑 Sistema VIP · Próximamente»; nueva función `openVipSoon()` (modal «¡Disponible próximamente!», botón Volver al perfil).
 - Es solo un marcador: sin niveles, sin estado, sin guardado, sin Supabase. Cuando el dueño defina cómo funciona VIP, se reemplaza `openVipSoon()`.
 - No se añadió chip VIP a la cabecera: ya está muy llena en móviles estrechos. V3 decidirá su sitio en el HUD del perfil.
+
+## V8 — detalle (colas y actividades en curso)
+- **Archivos modificados:** `index.html` únicamente. `game.js` idéntico al de V7 (comprobado con `cmp`). Sin SQL, sin Supabase.
+- **Referencia:** imagen del dueño (panel arriba a la izquierda con 3 filas: icono con marco dorado, título, nombre, tiempo, barra verde y botón azul «»», y pie «Cola de construcción: n/m» con flecha para contraer).
+- **Qué cambia:** `renderQueuesDrawer()` reescrita + nueva `qdRows()`. Filas SOLO de actividades reales en curso: **Construyendo** (`state.buildQueues`, «Granja (Lv.12)»), **Entrenando** (`state.trainQueues`, «Lancero x 800») e **Investigando** (`state.research`). Tiempo con `fmtClock` (h:mm:ss) y barra de progreso verde. Pie = `#drawerToggleBtn` con texto «Cola de construcción: usadas/total» (total = 1, o 2 con la fila 2 desbloqueada) y flecha. Se quitaron las pestañas Recinto/Mundo: las marchas pasan a una línea «🚩 Marchas en el mundo n/3» (solo si hay marchas) y hay una línea «Constructor libre» si queda fila de obra libre; sin actividades sale «Sin actividades en curso».
+- **Botón «»»:** abre la hoja que ya existía (`openSheet('queues')` para obras y entrenamiento, `openSheet('tech')` para investigación), donde se ve el precio en 💎 de «Omitir/Acelerar». No gasta 💎 de un toque a propósito.
+- **Mejora de fiabilidad:** antes el panel se reconstruía cada segundo (toques perdidos). Ahora solo se redibuja si cambia la estructura; cada segundo solo se actualizan tiempo y barra. No hay temporizadores nuevos (sigue colgando de `renderHUD`).
+- **Panel abierto al arrancar** (como la imagen): `queuesDrawerOpen = true` tras el listener del botón; el pie lo contrae. Con el tutorial activo sigue oculto (`body.tut-lock`).
+- **Conservado:** ids `queuesDrawer`, `queuesPanelContent`, `drawerToggleBtn`; `toggleQueuesDrawer` (solo deja de cambiar el texto ◀/▶ y alterna la clase `open`); `queuesDrawerTab` sigue declarada en game.js aunque ya no se usa. CSS viejo `.qd-item/.qd-tab/...` queda sin uso (no borrado).
+- **Pruebas:** `node --check` OK (game.js y script principal de index.html); llaves CSS 893/893; sin IDs duplicados; prueba en Node con DOM simulado (filas de obra/entrenamiento/investigación, pie 1/2 y 0/2, sin redibujar entre ticks, estado vacío): OK.
+- **No probado:** aspecto real en Android (320/360/412 px), choque con el botón Ciudad⇄Reino al abrir el panel con muchas filas, rendimiento, ni el scroll interno con 6+ filas.
+- **Pendiente del dueño (V9 en adelante):** la imagen muestra accesos laterales (Eventos, Misiones, Paquete, Gremio, Correo, En curso) y una barra inferior (Ciudad, Reino, Héroes, Ejército, Gremio, Más). Lo que no exista se creará con aviso «¡Disponible próximamente!» (autorizado por el dueño, igual que VIP y Servidor).
+
+## V7 — detalle (controles del mapa)
+- **Archivos modificados:** `index.html` únicamente (HTML: el botón `#centerCastleBtn` pasó de `.right-hud` a `.zoom-hud`; CSS nuevo «1.15 · CONTROLES DEL MAPA»). `map.js` y `game.js` sin cambios.
+- **Controles existentes reorganizados (no se creó ninguno):** `#centerCastleBtn` 🎯 Centrar, `#zoomInBtn` +, `#zoomOutBtn` −, `#zoomResetBtn` 1x, `#realmSwitchBtn` Ciudad⇄Reino. Todos conservan id, clase original y evento (map.js 654–692 y 655).
+- **Nueva distribución:** píldora horizontal abajo a la derecha `[🎯][+][−][1x]` con botones de 44 px (40 px en ≤359 px) y el botón Ciudad⇄Reino abajo a la izquierda (alto mínimo 44 px, conserva el gris cuando el Reino está bloqueado, que pone `map.js` en línea). Así la columna derecha queda libre para los accesos laterales (V9) y ya no se amontonan 3 columnas en el borde derecho.
+- **Detalle:** la etiqueta «Centrar» sigue en el HTML (UI_TEXT) pero queda oculta visualmente; se entiende por el icono 🎯 y el `title`. Con el tutorial activo siguen ocultos (antes se ocultaban `.right-hud`, `.zoom-hud` y `.realm-switch-btn`; ahora Centrar va dentro de `.zoom-hud`, mismo efecto).
+- **Pruebas:** llaves CSS 867/867, comentarios 59/59; `node --check` OK; los 7 ids presentes una sola vez; Centrar ya no está dentro de `.right-hud`; sin IDs duplicados.
+- **No probado:** que los cinco botones respondan al tacto en un Android real, el choque con el cajón de colas abierto (queda por encima del botón Ciudad⇄Reino), ni el ancho en 320 px.
+
+## V6 — detalle (área central del mapa)
+- **Archivos modificados:** `index.html` únicamente, solo CSS (bloque «1.14 · ÁREA CENTRAL DEL MAPA» al final del `<style>`). `map.js`, `game.js` y el HTML del mapa idénticos al original.
+- **Qué cambia:** (1) fondo del `.stage` con capas (resplandor central, tonos de agua en esquinas, verde oscuro) para que el espacio alrededor no se vea vacío al alejar el zoom; (2) viñeta suave `.stage::after` (`pointer-events:none`, z-index 1, bajo todos los HUD) que centra la mirada en el castillo; (3) `.guide-bar` más compacta (padding 7→4 px) que devuelve unos 6 px de alto al mapa.
+- **Qué NO se tocó (a propósito):** tamaño/padding/borde de `#world` (1120 px), `#map` (rejilla 11×11), `transform`, `will-change`, capas del mapa, zoom, arrastre, selección, coordenadas, tutorial. El tamaño del mapa lo calcula `map.js` con el tamaño real de `#viewport` y un `ResizeObserver`, por lo que se adapta solo al cambiar la altura del escenario (nueva fila V4, barra guía).
+- **Análisis de espacio:** el escenario ya ocupa todo el alto sobrante (`flex:1`). La altura del mapa en un móvil depende de lo que hay encima y debajo: cabecera + fila servidor (V4) + barra guía + recursos + navegación. Las ganancias grandes están en V11 (navegación) y V14 (alturas reales); mover la barra guía dentro del mapa se descartó por tapar parcelas.
+- **Pruebas:** llaves CSS 857/857, comentarios 57/57; `node --check` OK (index.html, game.js, map.js); `map.js` idéntico al original.
+- **No probado:** aspecto real, rendimiento de la viñeta en móviles de gama baja, ni el pintado del mapa tras zoom (el parche `#mapPaintFix` de map.js no se alteró). Si ves zonas verdes a medio pintar o lentitud, desactivar la viñeta borrando la regla `.stage::after`.
 
 ## V5 — detalle (barra de recursos)
 - **Archivos modificados:** `index.html` únicamente, y solo CSS (nuevo bloque «1.13 · BARRA DE RECURSOS» al final del `<style>`). HTML, JS, `renderHUD`, ids y clases sin cambios.
