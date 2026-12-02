@@ -68,7 +68,7 @@ const SPLASH_CFG = {
   /* ── Estilos ─────────────────────────────────────────────────────────── */
   const css = document.createElement('style');
   css.textContent = `
-    #cok-sp{position:fixed;inset:0;width:100%;height:100%;height:var(--cok-vh,100dvh);-webkit-text-size-adjust:100%;text-size-adjust:100%;z-index:2147483600;overflow:hidden;color:#f8f1dc;font-family:'Trebuchet MS','Segoe UI',system-ui,sans-serif;
+    #cok-sp{position:fixed;inset:0;width:100%;height:max(100%,var(--cok-vh,0px));-webkit-text-size-adjust:100%;text-size-adjust:100%;z-index:2147483600;overflow:hidden;color:#f8f1dc;font-family:'Trebuchet MS','Segoe UI',system-ui,sans-serif;
       background:radial-gradient(ellipse at 50% 30%,#3a2a12 0%,#150f08 55%,#050403 100%);transition:opacity .7s ease}
     #cok-sp.out{opacity:0;pointer-events:none}
     #cok-sp-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;opacity:0;transition:opacity 1.2s ease}
@@ -131,7 +131,8 @@ const SPLASH_CFG = {
      3) Tras girar se avisa al juego con eventos «resize» para que el mapa y el HUD se vuelvan a medir. */
   const fix = document.createElement('style');
   fix.id = 'cok-sp-fix';
-  fix.textContent = 'html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%}';
+  fix.textContent = 'html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%}'
+    + '#cok-auth-gate{visibility:hidden!important}';   // el acceso antiguo de auth.js no se ve mientras esta pantalla esté abierta (se quita en closeSplash)
   document.head.appendChild(fix);
   const syncVh = () => {
     const h = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
@@ -163,17 +164,17 @@ const SPLASH_CFG = {
         </div>
       </div>
     </div>
-    <div id="cok-sp-panel"><section id="cok-sp-card">
+    <div id="cok-sp-panel"><form id="cok-sp-card" novalidate autocomplete="on">
       <h2 id="cok-sp-ptitle">Iniciar sesión</h2>
       <label for="cok-sp-name-in" id="cok-sp-name-l" hidden>Nombre de jugador</label><input id="cok-sp-name-in" type="text" maxlength="30" autocomplete="nickname" hidden>
-      <label for="cok-sp-email">Correo</label><input id="cok-sp-email" type="email" autocomplete="email" inputmode="email">
-      <label for="cok-sp-pass">Contraseña</label><input id="cok-sp-pass" type="password" autocomplete="current-password">
-      <button type="button" class="cok-sp-btn main" id="cok-sp-submit">Iniciar sesión</button>
+      <label for="cok-sp-email">Correo</label><input id="cok-sp-email" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false">
+      <label for="cok-sp-pass">Contraseña</label><input id="cok-sp-pass" name="password" type="password" autocomplete="current-password">
+      <button type="submit" class="cok-sp-btn main" id="cok-sp-submit">Iniciar sesión</button>
       <button type="button" class="cok-sp-btn link" id="cok-sp-switch">¿No tienes cuenta? Crear cuenta</button>
       <button type="button" class="cok-sp-btn link" id="cok-sp-forgot">Olvidé mi contraseña</button>
       <button type="button" class="cok-sp-btn alt" id="cok-sp-close">Volver</button>
       <div id="cok-sp-pnote" style="min-height:34px;font-size:12.5px;text-align:center;color:#ffd77a;margin-top:8px;white-space:pre-wrap"></div>
-    </section></div>`;
+    </form></div>`;
   document.body.appendChild(root);
   const $ = id => document.getElementById(id);
 
@@ -222,6 +223,7 @@ const SPLASH_CFG = {
     if(closed) return; closed = true;
     rotTimers.forEach(clearTimeout);
     root.classList.add('out');
+    const fx = document.getElementById('cok-sp-fix'); if(fx) fx.textContent = 'html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%}';   // ya se puede ver el selector de servidor
     const kill = () => {
       try{ video.pause(); video.removeAttribute('src'); video.load(); }catch(e){}
       root.style.display = 'none';
@@ -297,6 +299,7 @@ const SPLASH_CFG = {
   });
 
   let mode = 'login';
+  $('cok-sp-card').addEventListener('submit', e => e.preventDefault());   // el envío lo hace el clic de «cok-sp-submit»; esto solo evita recargar la página
   const panel = $('cok-sp-panel');
   $('cok-sp-mail').addEventListener('click', () => { pnote(''); panel.classList.add('open'); setTimeout(() => $('cok-sp-email').focus(), 50); });
   $('cok-sp-close').addEventListener('click', () => panel.classList.remove('open'));
@@ -326,7 +329,9 @@ const SPLASH_CFG = {
         const r = await sb.auth.signInWithPassword({email, password});
         if(r.error) throw r.error;
       }
-      pnote('¡Bienvenido! Entrando…'); reloadLogged();
+      pnote('¡Bienvenido! Entrando…');
+      try{ if(window.PasswordCredential && navigator.credentials && navigator.credentials.store) await navigator.credentials.store(new PasswordCredential({id: email, password, name: email})); }catch(e){}   // ofrece guardar la contraseña en el navegador
+      reloadLogged();
     }catch(e){ pnote(friendly(e)); setBusy(false); }
   });
   $('cok-sp-forgot').addEventListener('click', async () => {
