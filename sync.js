@@ -42,7 +42,7 @@ async function syncFlush(){
 
 /* 2 · Chat de Ataques compartido (attack_feed) */
 async function syncPushFeed(p){
-  if(!syncReady() || !p) return;
+  if(!syncReady() || !p || window.__noFeedPush) return;
   const text = String(p.text || '').slice(0, 320), author = String(p.author || 'Jugador').slice(0, 40);
   if(!text) return;
   syncSeenFeed['own:' + p.id] = 1;

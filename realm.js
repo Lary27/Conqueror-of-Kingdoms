@@ -9,11 +9,14 @@
                   (supabase_reino_r1.sql → realm_claim_castle, "interval '3 days'").
    🔁 REEMPLAZAR:  El archivo completo. Si lo quitas, el juego funciona igual (sin escudo ni casilla del servidor).
    R2:            También carga los castillos de los demás jugadores del servidor (tabla realm_castles) y los mantiene al día
-                  en vivo (Supabase Realtime + refresco cada 90 s). Se dibujan en el mapa como kind 'player_castle'.
+                  al día (Realtime para altas/bajas + refresco mientras miras el Reino). Se dibujan como kind 'player_castle'.
+   R3:            Ataques entre jugadores: realm_attack_castle (el servidor valida y decide) y recepción de ataques (pvp_attacks).
    ↕️ MOVER:       Después de sync.js y antes del boot.
    ⛔ NO TOCAR:    Nombres de funciones RPC (coinciden con supabase_reino_r1.sql) y state.realmOnline.
    ──────────────────────────────────────────────────────────────────────── */
-const REALM_ONLINE_CFG = {touchEverySec: 120, initTimeoutMs: 8000, pollPlayersSec: 90, maxPlayers: 1000};
+/* Ahorro del plan gratuito: la lista de jugadores se pide SOLO al mirar el Reino (cada viewRefreshSec) y el latido va cada 10 min.
+   Realtime se usa solo para altas/bajas de castillos y para los ataques que recibes (pocos mensajes). */
+const REALM_ONLINE_CFG = {touchEverySec: 600, initTimeoutMs: 8000, viewRefreshSec: 300, incomingPollSec: 60, maxPlayers: 1000};
 
 let realmSession = null;   // se llena cuando COKAuth.ready resuelve {user, server, ...}
 function realmSess(){ const s = realmSession; return window.COKAuth && window.COKAuth.client && s && s.user && s.server ? s : null; }
@@ -100,7 +103,7 @@ async function realmServerMove(r, c){
 
 /* ═══════════ R2 · Castillos de otros jugadores ═══════════ */
 const realmPlayers = new Map();   // user_id → fila de realm_castles
-let realmChan = null, realmApplyTimer = null;
+let realmChan = null, realmPvpChan = null, realmApplyTimer = null, realmLastFetch = 0, realmAttackBusy = false, realmIncomingBusy = false;
 
 function realmClearPlayerTiles(){
   if(typeof state === 'undefined' || !Array.isArray(state.realm)) return;
@@ -124,6 +127,7 @@ function realmScheduleApply(){ clearTimeout(realmApplyTimer); realmApplyTimer = 
 
 async function realmFetchPlayers(){
   const s = realmSess(); if(!s) return;
+  realmLastFetch = Date.now();
   try{
     const {data, error} = await window.COKAuth.client.from('realm_castles').select('user_id,r,c,name,level,power,guild_tag,shield_until').eq('server_id', realmServerId()).limit(REALM_ONLINE_CFG.maxPlayers);
     if(error) throw error;
@@ -137,17 +141,21 @@ function realmStartPlayers(){
   if(realmStartPlayers.on || !realmSess()) return;
   realmStartPlayers.on = true;
   realmFetchPlayers();
-  setInterval(() => { if(!document.hidden) realmFetchPlayers(); }, REALM_ONLINE_CFG.pollPlayersSec * 1000);
-  try{   // tiempo real: aparece/se mueve/desaparece un castillo sin recargar
-    const sid = realmServerId(), me = realmSess().user.id;
-    realmChan = window.COKAuth.client.channel('realm:' + sid)
-      .on('postgres_changes', {event: '*', schema: 'public', table: 'realm_castles', filter: 'server_id=eq.' + sid}, payload => {
-        const row = payload.new && payload.new.user_id ? payload.new : null, old = payload.old || {};
-        if(payload.eventType === 'DELETE'){ if(old.user_id) realmPlayers.delete(old.user_id); }
-        else if(row && row.user_id !== me){ realmPlayers.set(row.user_id, row); }
-        realmScheduleApply();
+  // Solo se vuelve a pedir la lista si estás mirando el Reino (ahorra datos del plan gratuito)
+  setInterval(() => {
+    if(!document.hidden && state.mapView === 'realm' && Date.now() - realmLastFetch > REALM_ONLINE_CFG.viewRefreshSec * 1000) realmFetchPlayers();
+  }, 5000);
+  try{   // tiempo real SOLO para altas y bajas de castillos (los cambios de poder/posición llegan con el refresco)
+    const sid = realmServerId(), me = realmSess().user.id, client = window.COKAuth.client;
+    realmChan = client.channel('realm:' + sid)
+      .on('postgres_changes', {event: 'INSERT', schema: 'public', table: 'realm_castles', filter: 'server_id=eq.' + sid}, payload => {
+        const row = payload.new; if(row && row.user_id && row.user_id !== me){ realmPlayers.set(row.user_id, row); realmScheduleApply(); }
+      })
+      .on('postgres_changes', {event: 'DELETE', schema: 'public', table: 'realm_castles'}, payload => {
+        const old = payload.old || {}; if(old.user_id){ realmPlayers.delete(old.user_id); realmScheduleApply(); }
       }).subscribe();
   }catch(e){ console.warn('[realm] realtime', e && e.message); }
+  realmStartIncoming();
 }
 
 /* Ficha del castillo de otro jugador (la abre renderRealmTileSheet) */
@@ -158,7 +166,124 @@ function playerCastleSheetHtml(t){
   return `<div class="sh-head"><div class="bigico" style="background:#7f1d1d">${sh ? '🛡️' : '🏰'}</div>
       <div><h2>${e(t.owner)}${t.tag ? ' <small>[' + e(t.tag) + ']</small>' : ''}</h2><p>Castillo Nv. ${t.lv} · ⚡ ${typeof fmtNum === 'function' ? fmtNum(t.power) : t.power} · 📍 ${t.r + 1}, ${t.c + 1}</p></div>
       <button type="button" class="x" onclick="closeSheet()">✕</button></div>
-    <div class="info-box" style="font-size:12px">${sh ? `🛡️ <b>Escudo de novato</b>: no se le puede atacar durante ${left} más.` : '⚔️ Sin escudo. Los ataques entre jugadores se activan en el siguiente bloque (validados por el servidor).'}${mine ? '<br>🛡️ Tú también tienes escudo: tampoco puedes atacar todavía.' : ''}</div>`;
+    <div class="info-box" style="font-size:12px">${sh ? `🛡️ <b>Escudo de novato</b>: no se le puede atacar durante ${left} más.` : '⚔️ Sin escudo. Los ataques entre jugadores se activan en el siguiente bloque (validados por el servidor).'}${mine ? '<br>🛡️ Tú también tienes escudo: tampoco puedes atacar todavía.' : ''}</div>
+    ${!sh && !mine ? `<button type="button" class="btn gold" style="margin-top:8px;width:100%" onclick="openPlayerAssault('${t.uid}')">⚔️ Atacar a ${e(t.owner)}</button>` : ''}`;
+}
+
+/* ═══════════ R3 · Ataques entre jugadores (el SERVIDOR valida y decide el resultado) ═══════════ */
+function realmErrText(e){
+  const m = String((e && e.message) || e || ''), map = {
+    attacker_shielded: '🛡️ Tu escudo de novato sigue activo: aún no puedes atacar', target_shielded: '🛡️ Ese castillo tiene escudo de novato',
+    target_recovering: '⏳ Ese castillo acaba de ser atacado y se está recuperando', cooldown: '⏳ Espera un minuto entre ataques',
+    cooldown_target: '⏳ Atacaste a ese jugador hace poco (espera 10 min)', same_guild: '🤝 Es de tu mismo gremio',
+    no_power: '🪖 Tu castillo aún no informó su poder; espera unos minutos', target_not_found: '🏰 Ese castillo ya no existe', no_castle: '🏰 No tienes castillo registrado'};
+  for(const k in map) if(m.includes(k)) return map[k];
+  return '⚠️ No se pudo completar el ataque (revisa tu conexión)';
+}
+function realmPlayerTile(uid){ const i = state.realm.findIndex(t => t && t.kind === 'player_castle' && t.uid === uid); return i >= 0 ? {idx: i, tile: state.realm[i]} : null; }
+
+function openPlayerAssault(uid){
+  ensureLeaderState(); ensureRealmState();
+  const f = realmPlayerTile(uid); if(!f) return toast('Selecciona un castillo de jugador');
+  const tile = f.tile, mine = getTotalPower();
+  if(newbieShieldActive()) return toast('🛡️ Escudo de novato activo: no puedes atacar hasta que termine');
+  if(realmTileShielded(tile)) return toast('🛡️ Ese castillo tiene escudo de novato');
+  const opts = [50, 75, 100].map(p => { const r = resolveCastleBattle(mine * p / 100, tile.power || 0); return `<button type="button" class="btn sm ${r.outcome === 'capture' ? 'gold' : ''}" style="margin-top:6px" onclick="startPlayerAssault('${uid}',${p})">⚔️ Enviar ${p}% · ${assaultOutcomeLabel(r.outcome)}<br><small>${fmtNum(mine * p / 100)} vs ${fmtNum(tile.power || 0)} · ratio ${r.ratio.toFixed(2)}</small></button>`; }).join('');
+  showModal(`<div style="text-align:center"><div style="font-size:17px;font-weight:900">🏴 Atacar a ${esc(tile.owner)}</div>
+    <div style="font-size:12px;color:var(--mute);margin:4px 0">${tile.tag ? '[' + esc(tile.tag) + '] ' : ''}Castillo Nv. ${tile.lv} · ⚡ ${fmtNum(tile.power || 0)}</div>
+    <div class="info-box" style="text-align:left;font-size:11.5px">Es un <b>jugador real</b>: el servidor valida el ataque y decide el resultado (la predicción es aproximada). Con ratio ≥ ${PRISON_CFG.captureRatio} capturas a su Líder (necesitas la ${bldName('prison')} con celda libre). Tras ser golpeado queda protegido 30 min.</div>
+    ${!prisonBuilt() ? `<div class="prereq-box">⛓️ Sin ${bldName('prison')}: su Líder escapará.</div>` : ''}
+    <div style="margin-top:6px">${opts}</div><button type="button" class="btn dim sm" style="margin-top:8px" onclick="closeInfoModal()">Cancelar</button></div>`);
+}
+
+async function startPlayerAssault(uid, pct){
+  ensureLeaderState(); ensureRealmState();
+  const f = realmPlayerTile(uid); if(!f || realmAttackBusy) return;
+  if(!realmSess()) return toast('📡 Necesitas conexión para atacar a otros jugadores');
+  if(newbieShieldActive()) return toast('🛡️ Escudo de novato activo: no puedes atacar hasta que termine');
+  if(getTroopsPower() <= 0) return toast('🪖 No tienes tropas');
+  realmAttackBusy = true;
+  try{
+    await realmTouch();   // el servidor usa tu poder actual
+    const {data, error} = await window.COKAuth.client.rpc('realm_attack_castle', {p_server: realmServerId(), p_target: uid, p_pct: Math.round(pct)});
+    if(error) throw error;
+    realmApplyOutgoing(data, f.idx, pct);
+  }catch(e){ console.warn('[realm] attack', e && e.message); toast(realmErrText(e)); closeInfoModal(); }
+  realmAttackBusy = false;
+}
+
+function realmApplyOutgoing(d, idx, pct){
+  const frac = Math.max(0.25, Math.min(1, pct / 100)), kind = d.outcome;
+  const aTroops = Math.floor(TROOPS.reduce((a, t) => a + (state.troops[t.id] || 0), 0) * frac), dTroops = powerToTroops(d.def_power);
+  const res = {ratio: +d.ratio, outcome: kind, attLoss: +d.att_loss, defLoss: +d.def_loss, defRemaining: Math.max(0, 1 - d.def_loss)};
+  res.aLost = applyTroopLoss(res.attLoss * frac); res.dLost = Math.round(dTroops * res.defLoss);
+  const me = ensurePlayerState(), A = {name: me.name, tag: (state.guild && state.guild.tag && state.guild.id) ? state.guild.tag : '', kingdom: state.serverName || 'Valoria', power: Math.round(d.att_power), troops: aTroops, me: true};
+  const D = {name: d.defender_name, tag: d.defender_tag || '', kingdom: state.serverName || 'Valoria', power: Math.round(d.def_power), troops: dTroops};
+  let extra = '';
+  if(kind === 'capture'){
+    const p = captureEnemyLeader({npcId: null, name: D.name, owner: D.name, tag: D.tag, ico: '🦹', castleLv: d.defender_level || 1}, idx);
+    extra = p ? `⛓️ <b>${esc(D.name)}</b> será llevado a tu castillo y encerrado en la ${esc(bldName('prison'))}.` : '🏃 Su Líder logró escapar (sin Prisión, celdas llenas o ya retenido).';
+  }
+  leaderSyncPush('castle_assault', {target: 'player', outcome: kind, ratio: +res.ratio.toFixed(3), aLost: res.aLost, dLost: res.dLost});
+  GameHooks.emit('onCastleBattle', {kind, attacker: A, defender: D, res, mine: true});
+  castleReport(kind, A, D, res, extra);
+  saveState(); renderHUD(); closeInfoModal();
+  showModal(`<div style="text-align:center"><div style="font-size:42px">${{capture: '⛓️', victory: '⚔️', defeat: '💀'}[kind]}</div>
+    <div style="font-size:16px;font-weight:900;margin:4px 0">${assaultOutcomeLabel(kind)}</div>
+    <div style="font-size:12.5px;line-height:1.5">${esc(A.name)} vs ${esc(D.name)}<br>Tus bajas: <b>−${fmtNum(res.aLost)}</b> · Bajas enemigas: <b>−${fmtNum(res.dLost)}</b><br>Defensores restantes: <b>${Math.round(res.defRemaining * 100)}%</b></div>
+    ${extra ? `<div class="info-box" style="margin-top:8px;font-size:12px">${extra}</div>` : ''}
+    <button type="button" class="btn gold" style="margin-top:10px" onclick="closeInfoModal()">Entendido</button></div>`);
+  realmTouch();
+}
+
+/* Ataques que RECIBO: se aplican una sola vez (pvp_ack devuelve true solo la primera vez) */
+async function realmPollIncoming(){
+  const s = realmSess(); if(!s || realmIncomingBusy || typeof state === 'undefined') return;
+  realmIncomingBusy = true;
+  try{
+    const client = window.COKAuth.client;
+    const {data, error} = await client.from('pvp_attacks').select('id,attacker_id,attacker_name,attacker_tag,att_power,def_power,ratio,outcome,att_loss,def_loss').eq('defender_id', s.user.id).eq('applied', false).order('created_at', {ascending: true}).limit(20);
+    if(error) throw error;
+    for(const a of (data || [])){
+      const ack = await client.rpc('pvp_ack', {p_id: a.id});
+      if(!ack.error && ack.data === true) realmApplyIncoming(a);
+    }
+  }catch(e){ console.warn('[realm] incoming', e && e.message); }
+  realmIncomingBusy = false;
+}
+function realmApplyIncoming(a){
+  ensureLeaderState(); ensureRealmState();
+  const outcome = a.outcome, kind = outcome === 'defeat' ? 'defended' : outcome, defLoss = +a.def_loss, attLoss = +a.att_loss;
+  const myTroops = Math.floor(TROOPS.reduce((x, t) => x + (state.troops[t.id] || 0), 0)), aTroops = powerToTroops(a.att_power);
+  const res = {ratio: +a.ratio, outcome, attLoss, defLoss, defRemaining: Math.max(0, 1 - defLoss)};
+  res.dLost = applyTroopLoss(defLoss); res.aLost = Math.round(aTroops * attLoss);
+  const me = ensurePlayerState(), A = {name: a.attacker_name, tag: a.attacker_tag || '', kingdom: state.serverName || 'Valoria', power: Math.round(a.att_power), troops: aTroops};
+  const D = {name: me.name, tag: (state.guild && state.guild.id) ? state.guild.tag : '', kingdom: state.serverName || 'Valoria', power: Math.round(a.def_power), troops: myTroops, me: true};
+  let extra = '';
+  if(outcome === 'capture'){
+    const f = realmPlayerTile(a.attacker_id);
+    if(state.leader.heroId && state.leader.status === 'free'){ captureMyLeader(a.attacker_name, a.attacker_tag || '', 10, state.serverName || '', getMyRealmIndex(), f ? f.idx : 0); extra = `⛓️ Tu Líder <b>${esc(leaderHeroName())}</b> fue capturado y llevado a ${esc(a.attacker_name)}.`; }
+    else extra = state.leader.heroId ? '🛡️ Tu Líder ya estaba fuera de combate.' : '👑 No tenías Líder elegido: no hubo captura (elígelo en tu Perfil).';
+    state.leader.burned = state.leader.burned || state.leader.status !== 'free';
+  }
+  leaderSyncPush('castle_raid', {attacker: a.attacker_name, outcome: kind, ratio: +(+a.ratio).toFixed(3), aLost: res.aLost, dLost: res.dLost});
+  GameHooks.emit('onCastleBattle', {kind, attacker: A, defender: D, res, mine: false});
+  window.__noFeedPush = true;   // el chat compartido ya lo publica el atacante: no duplicar
+  try{ castleReport(kind, A, D, res, extra); }finally{ window.__noFeedPush = false; }
+  saveState(); renderHUD();
+  toast({capture: '⛓️ ¡Capturaron a tu Líder!', victory: `⚔️ ${a.attacker_name} te asaltó y perdiste tropas`, defended: `🏰 ¡Defendiste tu castillo de ${a.attacker_name}!`}[kind] || '⚔️ Asalto');
+  realmTouch();
+}
+function realmStartIncoming(){
+  if(realmStartIncoming.on || !realmSess()) return;
+  realmStartIncoming.on = true;
+  setTimeout(realmPollIncoming, 3000);
+  setInterval(() => { if(!document.hidden) realmPollIncoming(); }, REALM_ONLINE_CFG.incomingPollSec * 1000);
+  try{
+    const me = realmSess().user.id;
+    realmPvpChan = window.COKAuth.client.channel('pvp:' + me)
+      .on('postgres_changes', {event: 'INSERT', schema: 'public', table: 'pvp_attacks', filter: 'defender_id=eq.' + me}, () => realmPollIncoming()).subscribe();
+  }catch(e){ console.warn('[realm] pvp realtime', e && e.message); }
 }
 
 /* ── Chip visual del escudo (se actualiza solo) ── */
