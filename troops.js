@@ -9,16 +9,18 @@
                   tabla troop_settings de Supabase y se editan con UPDATE, sin tocar el juego.
    🔁 REEMPLAZAR:  El archivo completo. Si lo quitas, game.js vuelve al entrenamiento local de siempre (sin protección).
    ↕️ MOVER:       Después de wallet.js y antes de realm.js. troopsInit() va en el arranque justo después de walletInit().
-   ⛔ NO TOCAR:    Nombres de RPC (troops_get / troops_train_start / troops_train_claim / troops_train_skip / troops_admin_grant:
-                  coinciden con supabase_reino_r4_2a.sql) y las funciones troopsServerMode / troopsClaim / troopsStart / troopsSkip
+   ⛔ NO TOCAR:    Nombres de RPC (troops_get / troops_train_* / troops_admin_grant / troops_lock / troops_unlock /
+                  troops_apply_loss / troops_pvp_report / troops_buy_pack: coinciden con los .sql r4_2a, r4_2c y r4_2d) y las funciones troopsServerMode / troopsClaim / troopsStart / troopsSkip
                   (las llama game.js).
-   LÍMITE:        state.troops (cuántas tropas tienes) sigue siendo local hasta R4.2d. Se protege el ENTRENAMIENTO (R4.2b) y las
-                  MARCHAS de recolección (R4.2c: el servidor retiene las tropas que salen y solo devuelve lo que salió).
+   R4.2c-2/R4.2d: agrupaciones, trono, bajas (incursión/asalto/ataque recibido), combate PvP + curación y paquete de
+                  💎 con tropas pasan por el servidor. state.troops es ahora un ESPEJO del inventario oficial (troops_get):
+                  se reemplaza al entrar y cada 3 min (solo si no hay envíos pendientes). Admin: troopsAdminGrantAll.
+   LÍMITE:        Las bajas las CALCULA aún el teléfono (el servidor acota la fracción y la aplica a SU inventario).
                   Los recursos que cuesta entrenar los valida R4.3. Las recompensas de lo recolectado, R4.4.
    ──────────────────────────────────────────────────────────────────────── */
 const TROOPS_CFG = {retrySec: 20, refreshSec: 180, initTimeoutMs: 8000, claimRetryMs: 5000};
 
-let troopsSession = null, troopsSeeded = false, troopsBusy = false, troopsInitP = null, troopsEpoch = 0;   // troopsEpoch sube con cada acción: ignora respuestas de refresco antiguas
+let troopsSession = null, troopsSeeded = false, troopsBusy = false, troopsInitP = null, troopsEpoch = 0, troopsLockBusy = 0;   // troopsEpoch sube con cada acción: ignora respuestas de refresco antiguas
 const troopsClaimBusy = {}, troopsClaimLast = {};
 
 function troopsReady(){ return !!(window.COKAuth && window.COKAuth.client && troopsSession && troopsSession.user && troopsSession.server); }
@@ -48,7 +50,11 @@ function troopsInit(){
       if(error) throw error;
       troopsSeeded = true;
       await troopsAdoptQueues(data.queue || []);
-      troopsDrainOutbox();   // R4.2c: tropas que estaban volviendo cuando se cerró el juego
+      await troopsDrainOutbox();   // R4.2c: tropas que estaban volviendo (o bajas por informar) cuando se cerró el juego
+      if(troopsOutbox().length === 0){   // R4.2d: espejo. Segunda lectura, ya con lo pendiente confirmado
+        const r2 = await troopsWithTimeout(window.COKAuth.client.rpc('troops_get', {p_server: troopsServer(), p_seed: {}}));
+        if(!r2.error && r2.data) troopsMirror(r2.data.troops);
+      }
       return true;
     }catch(e){ console.warn('[troops] init', e && e.message); return false; }
     finally{ troopsInitP = null; }
@@ -83,16 +89,17 @@ async function troopsRpcStart(troopId, qty, dur){
 
 /* ── Releer la cola del servidor cada pocos minutos (corrige relojes o colas editadas a mano) ── */
 async function troopsRefresh(){
-  if(!troopsReady() || troopsBusy || Object.values(troopsClaimBusy).some(Boolean)) return;
+  if(!troopsReady() || troopsBusy || troopsLockBusy > 0 || Object.values(troopsClaimBusy).some(Boolean)) return;
   if(!troopsSeeded){ await troopsInit(); return; }
   const ep = troopsEpoch;
   try{
     const {data, error} = await troopsWithTimeout(window.COKAuth.client.rpc('troops_get', {p_server: troopsServer(), p_seed: {}}));
     if(error) throw error;
-    if(ep !== troopsEpoch || troopsBusy || Object.values(troopsClaimBusy).some(Boolean)) return;   // algo empezó mientras esperábamos
+    if(ep !== troopsEpoch || troopsBusy || troopsLockBusy > 0 || Object.values(troopsClaimBusy).some(Boolean)) return;   // algo empezó mientras esperábamos
     const byCat = {};
     (data.queue || []).forEach(s => { if(s && s.cat) byCat[s.cat] = s; });
     TROOP_TYPES.forEach(cat => { state.trainQueues[cat] = byCat[cat] ? troopsQueueEntry(byCat[cat]) : null; });
+    troopsMirrorIfSafe(data.troops);   // R4.2d: el inventario oficial manda
     saveState(); renderMap(); renderHUD();
   }catch(e){ console.warn('[troops] refresh', e && e.message); }
 }
@@ -185,6 +192,7 @@ function troopsIsRejection(error){ return !!(error && typeof error.code === 'str
 /* Salida: true = el servidor retuvo las tropas y el juego puede enviarlas. Sin sesión (pruebas locales): siempre true. */
 async function troopsLock(kind, ref, map){
   if(!troopsReady()) return true;
+  troopsLockBusy++; troopsEpoch++;
   try{
     if(!troopsSeeded && !(await troopsInit())){ toast('⚠️ Sin conexión con el servidor: las tropas no salieron'); return false; }
     await troopsDrainOutbox();   // primero vuelven las tropas pendientes, para que el inventario del servidor esté al día
@@ -201,18 +209,40 @@ async function troopsLock(kind, ref, map){
     console.warn('[troops] lock', e && e.message);
     toast('⚠️ No se pudo enviar: sin conexión o el servidor lo rechazó');
     return false;
-  }
+  }finally{ troopsLockBusy--; troopsEpoch++; }
 }
 
-/* Vuelta: se encola y se envía. game.js ya suma las tropas en pantalla; el servidor pone el tope. */
-function troopsRelease(ref, returnedMap){
+/* Cola de salida: vueltas de tropas (unlock), bajas por fracción (loss) e informes de combate PvP (pvp).
+   Persistente (state.troopOutbox) y en orden. game.js ya aplicó el cambio en pantalla; el servidor pone el tope. */
+function troopsEnqueue(item){
   if(!troopsReady()) return;
   const q = troopsOutbox();
-  if(q.some(x => x.ref === String(ref))) return;
-  q.push({ref: String(ref).slice(0, 80), returned: {...(returnedMap || {})}});
+  if(q.some(x => x.ref === item.ref)) return;
+  q.push(item);
   if(q.length > 60) q.splice(0, q.length - 60);
   try{ saveState(); }catch(e){}
   troopsDrainOutbox();
+}
+function troopsRelease(ref, returnedMap){
+  troopsEnqueue({ref: String(ref).slice(0, 80), returned: {...(returnedMap || {})}});
+}
+/* R4.2d · Bajas por fracción de mis tropas en casa. kind: raid | assault | pvp_in. ref único por suceso. */
+function troopsReportLoss(kind, ref, frac){
+  frac = Number(frac); if(!(frac > 0)) return;
+  troopsEnqueue({ref: String(ref).slice(0, 80), op: 'loss', kind: String(kind), frac: Math.min(1, frac)});
+}
+/* R4.2d · Fin de un combate PvP en vivo: bajas por tipo + fracción de curación (el servidor la acota). */
+function troopsReportPvp(ref, lostMap, heal){
+  const lost = {}; Object.keys(lostMap || {}).forEach(id => { const q = Math.floor(Number(lostMap[id]) || 0); if(q > 0) lost[id] = q; });
+  if(!Object.keys(lost).length) return;
+  troopsEnqueue({ref: String(ref).slice(0, 80), op: 'pvp', lost, heal: Math.max(0, Math.min(1, Number(heal) || 0))});
+}
+
+function troopsSendItem(q){
+  const c = window.COKAuth.client, sv = troopsServer();
+  if(q.op === 'loss') return c.rpc('troops_apply_loss', {p_server: sv, p_kind: q.kind, p_ref: q.ref, p_frac: q.frac});
+  if(q.op === 'pvp') return c.rpc('troops_pvp_report', {p_server: sv, p_ref: q.ref, p_lost: q.lost, p_heal: q.heal});
+  return c.rpc('troops_unlock', {p_server: sv, p_ref: q.ref, p_returned: q.returned});
 }
 
 let troopsDrainP = null;
@@ -224,18 +254,80 @@ function troopsDrainOutbox(){
       while(troopsReady() && troopsSeeded && troopsOutbox().length){
         const q = troopsOutbox()[0];
         let res;
-        try{ res = await troopsWithTimeout(window.COKAuth.client.rpc('troops_unlock', {p_server: troopsServer(), p_ref: q.ref, p_returned: q.returned})); }
+        try{ res = await troopsWithTimeout(troopsSendItem(q)); }
         catch(e){ break; }   // sin red: se reintenta luego
         if(res.error){
           if(!troopsIsRejection(res.error)) break;
-          console.warn('[troops] unlock rechazado', q.ref, res.error.message);
+          console.warn('[troops] envío rechazado', q.ref, res.error.message);
         }
         troopsOutbox().shift();
         try{ saveState(); }catch(e){}
+        if(!res.error && res.data && res.data.troops) troopsMirrorIfSafe(res.data.troops);   // solo si ya no queda nada pendiente
       }
     }finally{ troopsDrainP = null; }
   })();
   return troopsDrainP;
+}
+
+/* ── R4.2d · ESPEJO: state.troops = inventario oficial del servidor (las tropas fuera, en escrow, no cuentan) ── */
+function troopsMirror(serverTroops){
+  if(!serverTroops || typeof serverTroops !== 'object' || typeof TROOPS === 'undefined') return;
+  TROOPS.forEach(t => { state.troops[t.id] = Math.max(0, Math.floor(Number(serverTroops[t.id]) || 0)); });
+  try{ saveState(); }catch(e){}
+  try{ renderHUD(); }catch(e){}
+}
+/* Solo si no hay nada en vuelo: ni envíos pendientes, ni salidas, ni entrenamientos reclamándose */
+function troopsMirrorIfSafe(serverTroops){
+  if(troopsOutbox().length || troopsBusy || troopsLockBusy > 0 || Object.values(troopsClaimBusy).some(Boolean)) return false;
+  troopsMirror(serverTroops); return true;
+}
+
+/* ── R4.2d · Paquete de 💎 con tropas: el servidor cobra y entrega. Devuelve {infantry, artillery} o null ── */
+async function troopsBuyPack(){
+  if(troopsBusy) return null;
+  troopsBusy = true; troopsEpoch++;
+  try{
+    if(!troopsSeeded && !(await troopsInit())){ toast('⚠️ Sin conexión con el servidor: no se gastaron 💎'); return null; }
+    if(typeof walletDrain === 'function') await walletDrain();
+    const ref = 'p' + Date.now() + Math.floor(Math.random() * 9999);
+    const {data, error} = await troopsWithTimeout(window.COKAuth.client.rpc('troops_buy_pack', {p_server: troopsServer(), p_ref: ref}));
+    if(error) throw error;
+    if(!data.ok){
+      if(data.error === 'insufficient_gems'){ toast(`💎 Necesitas ${data.cost} diamantes`); if(typeof walletApply === 'function') walletApply(data.gems); }
+      else toast('⚠️ El servidor no aceptó la compra');
+      return null;
+    }
+    if(typeof walletApply === 'function') walletApply(data.gems);
+    state.troops.infantry = (state.troops.infantry || 0) + data.infantry;
+    state.troops.artillery = (state.troops.artillery || 0) + data.artillery;
+    saveState();
+    return data;
+  }catch(e){
+    console.warn('[troops] pack', e && e.message);
+    toast('⚠️ No se pudo comprar: sin conexión o el servidor lo rechazó');
+    return null;
+  }finally{ troopsBusy = false; troopsEpoch++; }
+}
+
+/* ── R4.2d · Admin: +1000 de cada tropa, concedidas por el SERVIDOR (solo cuentas de app_admins) ── */
+async function troopsAdminGrantAll(){
+  if(troopsBusy) return false;
+  troopsBusy = true; troopsEpoch++;
+  try{
+    if(!troopsSeeded && !(await troopsInit())){ toast('⚠️ Sin conexión con el servidor'); return false; }
+    for(const t of TROOPS){
+      const {data, error} = await troopsWithTimeout(window.COKAuth.client.rpc('troops_admin_grant', {p_server: troopsServer(), p_troop_id: t.id, p_qty: 1000}));
+      if(error) throw error;
+      state.troops[t.id] = (state.troops[t.id] || 0) + 1000;
+      if(data && data.troops && t === TROOPS[TROOPS.length - 1] && !troopsOutbox().length) troopsMirror(data.troops);
+    }
+    saveState();
+    return true;
+  }catch(e){
+    console.warn('[troops] admin grant', e && e.message);
+    toast('⚠️ El servidor no concedió las tropas (¿cuenta admin?)');
+    return false;
+  }finally{ troopsBusy = false; troopsEpoch++; }
 }
 
 /* ── Arranque: misma sesión que auth.js ── */

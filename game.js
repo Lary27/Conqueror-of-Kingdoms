@@ -649,8 +649,9 @@ function ensureThroneState(){
 }
 function closeThrone(){
   const th = state.throne; th.phase = 'closed'; th.shield = true;
-  let n = 0;
-  Object.keys(th.garrison || {}).forEach(id => { const q = th.garrison[id] || 0; if(q > 0){ state.troops[id] = (state.troops[id] || 0) + q; n += q; } });
+  let n = 0; const back = {};
+  Object.keys(th.garrison || {}).forEach(id => { const q = th.garrison[id] || 0; if(q > 0){ state.troops[id] = (state.troops[id] || 0) + q; n += q; back[id] = q; } });
+  if(n > 0 && typeof troopsRelease === 'function') troopsRelease('throne', back);   // R4.2c-2: la guarnición vuelve al inventario del servidor
   th.garrison = {};
   if(th.occupant && th.occupant.mine) th.occupant.garrisonPower = 0;
   addMail('🛡️ El Trono se ha cerrado', n > 0
@@ -676,13 +677,26 @@ function realmPlayerProfile(){
   const name = ensurePlayerState().name;
   return {name, avatar:'👑', server:state.serverName, guild:g.name || 'Sin gremio', king:(g.rank >= 5 ? name : '—'), r:my.r, c:my.c};
 }
-function occupyThrone(){
+let throneBusy = false;
+async function occupyThrone(){
+  if(throneBusy) return;
   const th = ensureThroneState(), info = throneCycleInfo(), o = th.occupant;
   if(!info.open){ toast('🛡️ El Trono está cerrado y protegido por el escudo'); return; }
   const total = getTotalTroops();
   if(total < 3){ toast('⚔️ Necesitas al menos 3 tropas para entrar al Trono'); return; }
   if(!(o && o.mine) && o && total <= (o.garrisonPower || 0)){ toast(`⚔️ Tu ejército (${fmtNum(total)}) no supera a la guarnición rival (${fmtNum(o.garrisonPower)})`); return; }
-  Object.keys(state.troops).forEach(id => { const q = state.troops[id] || 0; if(q > 0){ th.garrison[id] = (th.garrison[id] || 0) + q; state.troops[id] = 0; } });
+  const send = {}; Object.keys(state.troops).forEach(id => { const q = Math.floor(state.troops[id] || 0); if(q > 0) send[id] = q; });
+  // R4.2c-2: el SERVIDOR retiene las tropas que entran al Trono (ref 'throne'; refuerzos se suman). Sin sesión: modo local.
+  throneBusy = true;
+  let locked = false;
+  try{ locked = (typeof troopsLock === 'function') ? await troopsLock('throne', 'throne', send) : true; }
+  finally{ throneBusy = false; }
+  if(!locked) return;
+  if(!throneCycleInfo().open || !rallyHaveAll(send)){
+    if(typeof troopsRelease === 'function') troopsRelease('throne', send);
+    toast('⚠️ El Trono ya no estaba disponible · tropas devueltas'); return;
+  }
+  Object.keys(send).forEach(id => { th.garrison[id] = (th.garrison[id] || 0) + send[id]; state.troops[id] = Math.max(0, (state.troops[id] || 0) - send[id]); });
   const inside = Object.values(th.garrison).reduce((a, b) => a + b, 0);
   if(!(o && o.mine)){ state.titles = {}; th.message = null; }
   th.occupant = {...realmPlayerProfile(), mine:true, garrisonPower:inside};
@@ -928,17 +942,23 @@ function rallyHeroesAvail(n){
   ensureHeroState();
   return ownedHeroes().map(h => { const r = state.heroRoster[h.id] || {}; return {id:h.id, sc:(r.lv || 1) * 10 + (r.evo || 0)}; }).sort((a, b) => b.sc - a.sc).slice(0, n).map(x => x.id);
 }
-function takeRallyTroops(pct, maxQty){
+/* R4.2c-2 · peekRallyTroops calcula qué tropas aportarías SIN descontarlas (el servidor debe retenerlas antes).
+   takeRallyTroops = peek + descontar (se mantiene por compatibilidad). */
+function peekRallyTroops(pct, maxQty){
   const p = Math.max(0, Math.min(100, Number(pct) || 0));
   let want = Math.min(Math.floor(getTotalTroops() * p / 100), Math.max(0, Math.floor(maxQty)));
   const out = {}; let got = 0;
   [...TROOPS].sort((a, b) => b.tier - a.tier).forEach(t => {
     if(got >= want) return;
     const have = Math.floor(state.troops[t.id] || 0), q = Math.min(have, want - got);
-    if(q > 0){ out[t.id] = q; state.troops[t.id] = have - q; got += q; }
+    if(q > 0){ out[t.id] = q; got += q; }
   });
   return {troops:out, total:got};
 }
+function deductRallyTroops(map){ Object.keys(map || {}).forEach(id => { state.troops[id] = Math.max(0, (state.troops[id] || 0) - map[id]); }); }
+function takeRallyTroops(pct, maxQty){ const t = peekRallyTroops(pct, maxQty); deductRallyTroops(t.troops); return t; }
+function rallyHaveAll(map){ return Object.keys(map || {}).every(id => (state.troops[id] || 0) >= map[id]); }
+let rallyBusy = false;   // evita doble toque mientras el servidor responde
 function rallyUsedCap(r){ return (r.participants || []).reduce((a, p) => a + (p.total || 0), 0); }
 function rallyArrived(p, now){ return (p.arriveAt || 0) <= (now == null ? gameNow() : now); }
 function rallyTotals(r, now){
@@ -982,7 +1002,8 @@ function rallySetTime(s){ if(rallyTimeOptions(rallyUI.type).some(o => o.s === s)
 function rallySetPct(p){ rallyUI.pct = Math.max(5, Math.min(100, Number(p) || 50)); renderRallySheet(true); }
 function rallyTogglePartsOpen(){ rallyUI.partsOpen = !rallyUI.partsOpen; renderRallySheet(true); }
 function rallyThrone(){ openRallyCreate('center'); }   // botón «Agrupación» del Trono
-function createRally(type, key, durSec, pct){
+async function createRally(type, key, durSec, pct){
+  if(rallyBusy) return null;
   if(!hasGuild()){ toast('🤝 Necesitas un gremio para convocar una Agrupación'); return null; }
   const info = rallyTypeInfo(type), opt = rallyTimeOptions(type).find(o => o.s === durSec);
   if(!opt){ toast('⏱️ Elige un tiempo válido'); return null; }
@@ -993,9 +1014,21 @@ function createRally(type, key, durSec, pct){
   }
   if(type === 'bastion' && tg.holder && tg.holder.mine){ toast('🛡️ Ese Bastión ya es de tu gremio'); return null; }
   if(ensureRallies().some(r => r.status === 'gathering' && r.leaderMine)){ toast('🚩 Ya tienes una Agrupación en curso'); return null; }
-  const cap = getRallyCap(info.cap), take = takeRallyTroops(pct, Math.min(Math.floor(cap * 0.35), getMarchMaxTroops()));   // el líder aporta hasta el 35% de la capacidad: queda espacio para el gremio
+  const cap = getRallyCap(info.cap), take = peekRallyTroops(pct, Math.min(Math.floor(cap * 0.35), getMarchMaxTroops()));   // el líder aporta hasta el 35% de la capacidad: queda espacio para el gremio
   if(take.total < 1){ toast('⚔️ No tienes tropas disponibles'); return null; }
-  const me = realmPlayerProfile(), r = createRallyObject(type, tg, durSec, cap, me.name, true);
+  const me = realmPlayerProfile(), r = createRallyObject(type, tg, durSec, cap, me.name, true), ref = 'ral:' + r.id;
+  // R4.2c-2: el SERVIDOR retiene las tropas antes de que salgan (sin sesión devuelve true: modo local)
+  rallyBusy = true;
+  let locked = false;
+  try{ locked = (typeof troopsLock === 'function') ? await troopsLock('rally', ref, take.troops) : true; }
+  finally{ rallyBusy = false; }
+  if(!locked) return null;
+  // Tras la espera el estado pudo cambiar: si ya no se puede, las tropas vuelven al inventario oficial
+  if(ensureRallies().some(x => x.status === 'gathering' && x.leaderMine) || !rallyHaveAll(take.troops) || !hasGuild()){
+    if(typeof troopsRelease === 'function') troopsRelease(ref, take.troops);
+    toast('⚠️ La Agrupación ya no era posible · tropas devueltas'); return null;
+  }
+  deductRallyTroops(take.troops);
   r.participants.push({name:me.name + ' (tú)', mine:true, leader:true, troops:take.troops, total:take.total, heroes:rallyHeroesAvail(3), arriveAt:r.createdAt});
   addNpcJoiners(r, 2 + Math.floor(Math.random() * 3));
   state.rallies.unshift(r);
@@ -1006,14 +1039,27 @@ function createRally(type, key, durSec, pct){
   saveState(); renderHUD(); toast(`🚩 Agrupación convocada · ${opt.l}`);
   return r;
 }
-function joinRally(id, pct){
+async function joinRally(id, pct){
+  if(rallyBusy) return;
   const r = rallyById(id); if(!r) return;
   if(!hasGuild()){ toast('🤝 Necesitas un gremio para unirte'); return; }
   if(r.status !== 'gathering' || gameNow() >= r.endAt){ toast('⏱️ Esa Agrupación ya terminó'); return; }
   if(rallyMine(r)){ toast('✅ Ya estás en esta Agrupación'); return; }
   const room = r.cap - rallyUsedCap(r); if(room <= 0){ toast('🚩 La Agrupación está llena'); return; }
-  const take = takeRallyTroops(pct == null ? 100 : pct, Math.min(room, getMarchMaxTroops()));
+  const take = peekRallyTroops(pct == null ? 100 : pct, Math.min(room, getMarchMaxTroops()));
   if(take.total < 1){ toast('⚔️ No tienes tropas disponibles'); return; }
+  const ref = 'ral:' + r.id;
+  // R4.2c-2: el SERVIDOR retiene las tropas antes de unirte (sin sesión devuelve true: modo local)
+  rallyBusy = true;
+  let locked = false;
+  try{ locked = (typeof troopsLock === 'function') ? await troopsLock('rally', ref, take.troops) : true; }
+  finally{ rallyBusy = false; }
+  if(!locked) return;
+  if(r.status !== 'gathering' || gameNow() >= r.endAt || rallyMine(r) || (r.cap - rallyUsedCap(r)) < take.total || !rallyHaveAll(take.troops)){
+    if(typeof troopsRelease === 'function') troopsRelease(ref, take.troops);
+    toast('⚠️ Ya no era posible unirse · tropas devueltas'); return;
+  }
+  deductRallyTroops(take.troops);
   r.participants.push({name:realmPlayerProfile().name + ' (tú)', mine:true, leader:false, troops:take.troops, total:take.total, heroes:rallyHeroesAvail(3), arriveAt:gameNow()});
   postChat('Sistema', `🚩 ${realmPlayerProfile().name} se unió a la Agrupación contra ${r.targetName}.`, true, 'guild');
   saveState(); renderHUD(); if(sheetMode === 'rally') renderRallySheet(true);
@@ -1036,7 +1082,9 @@ function resolveRally(r){
   }
   if(me){
     let kept = 0, lost = 0; const loss = won ? RALLY_LOSS.win : RALLY_LOSS.lose;
-    Object.keys(me.troops || {}).forEach(id => { const q = me.troops[id] || 0, k = Math.ceil(q * (1 - loss)); state.troops[id] = (state.troops[id] || 0) + k; kept += k; lost += q - k; });
+    const keptMap = {};
+    Object.keys(me.troops || {}).forEach(id => { const q = me.troops[id] || 0, k = Math.ceil(q * (1 - loss)); state.troops[id] = (state.troops[id] || 0) + k; kept += k; lost += q - k; if(k > 0) keptMap[id] = k; });
+    if(typeof troopsRelease === 'function') troopsRelease('ral:' + r.id, keptMap);   // R4.2c-2: el servidor devuelve a su inventario lo que vuelve (como máximo lo que salió)
     (me.heroes || []).forEach(h => grantHeroXp(h, won ? 20 : 5));
     heroesDirty = true;
     const gems = won ? ({center:25, bastion:15, player:12, city:8}[r.type] || 8) : 0;
@@ -3545,10 +3593,15 @@ async function buyGemPack(kind){
     toast('📦 +250 de cada recurso');
   }else if(kind === 'troops'){
     if((state.gems || 0) < 35){ toast('💎 Necesitas 35 diamantes'); return; }
-    if(!(await walletSpend(35, 'gem_pack'))) return;
-    state.troops.infantry = (state.troops.infantry || 0) + 6;
-    state.troops.artillery = (state.troops.artillery || 0) + 4;
-    toast(('⚔️ +6 ' + troopTypeName('infantry') + ' y +4 ' + troopTypeName('artillery')));
+    if(typeof troopsServerMode === 'function' && troopsServerMode()){   // R4.2d: el SERVIDOR cobra y entrega el paquete
+      const d = await troopsBuyPack(); if(!d) return;
+      toast(('⚔️ +' + d.infantry + ' ' + troopTypeName('infantry') + ' y +' + d.artillery + ' ' + troopTypeName('artillery')));
+    }else{
+      if(!(await walletSpend(35, 'gem_pack'))) return;
+      state.troops.infantry = (state.troops.infantry || 0) + 6;
+      state.troops.artillery = (state.troops.artillery || 0) + 4;
+      toast(('⚔️ +6 ' + troopTypeName('infantry') + ' y +4 ' + troopTypeName('artillery')));
+    }
   }
   saveState();
   renderHUD();
@@ -3611,7 +3664,11 @@ function adminFinishMarches(){ if(!adminAllowed()) return;
   const n = ensureMarches().length; [...state.marches].forEach(finishMarch);
   saveState(); renderMap(); renderHUD(); toast(n ? `🚩 ${n} marcha(s) completadas` : '🚩 No hay marchas activas');
 }
-function adminAllTroops(){ if(!adminAllowed()) return;
+async function adminAllTroops(){ if(!adminAllowed()) return;
+  if(typeof troopsServerMode === 'function' && troopsServerMode()){   // R4.2d: con sesión, las concede el SERVIDOR (troops_admin_grant)
+    if(await troopsAdminGrantAll()){ renderHUD(); toast('⚔️ +1,000 tropas de cada tipo y tier (servidor)'); }
+    return;
+  }
   TROOPS.forEach(t => { state.troops[t.id] = (state.troops[t.id] || 0) + 1000; });
   saveState(); renderHUD(); toast('⚔️ +1,000 tropas de cada tipo y tier');
 }
@@ -4555,6 +4612,11 @@ function removePvpCasualty(category, pvp){
 
 function recoverPvpLosses(pvp){
   const recoveryPct = Math.min(0.5, getResearchPct('log_heal') / 100);
+  // R4.2d: el servidor recibe las bajas del combate y la fracción de curación (la acota y no puede crear tropas)
+  if(pvp.lostByTroop && !pvp.reported && typeof troopsReportPvp === 'function'){
+    pvp.reported = true;
+    troopsReportPvp('pvc:' + Date.now() + Math.floor(Math.random() * 99999), pvp.lostByTroop, Math.max(0, recoveryPct));
+  }
   if(recoveryPct <= 0 || !pvp.lostByTroop) return 0;
   let recovered = 0;
   Object.entries(pvp.lostByTroop).forEach(([troopId, lost]) => {
@@ -4860,7 +4922,10 @@ function sanitizeLeaderFor(st){
   if(!Array.isArray(st.walletQueue)) st.walletQueue = [];   // R4.1: ganancias de 💎 aún sin confirmar por el servidor
   st.walletQueue = st.walletQueue.filter(q => q && typeof q.ref === 'string' && typeof q.reason === 'string' && Number(q.amount) > 0).slice(-60);
   if(!Array.isArray(st.troopOutbox)) st.troopOutbox = [];   // R4.2c: vueltas de tropas pendientes de confirmar
-  st.troopOutbox = st.troopOutbox.filter(q => q && typeof q.ref === 'string' && q.returned && typeof q.returned === 'object').slice(-60);
+  st.troopOutbox = st.troopOutbox.filter(q => q && typeof q.ref === 'string' && (
+    (q.op === 'loss' && typeof q.kind === 'string' && Number(q.frac) > 0) ||
+    (q.op === 'pvp' && q.lost && typeof q.lost === 'object') ||
+    (!q.op && q.returned && typeof q.returned === 'object'))).slice(-60);   // R4.2d: vueltas (unlock), bajas (loss) y combates PvP (pvp)
   st.syncQueue = st.syncQueue.slice(-60);
   return st;
 }
@@ -5030,9 +5095,12 @@ function resolveCastleBattle(attPower, defPower){
   return {ratio:r, outcome, attLoss, defLoss, defRemaining:Math.max(0, 1 - defLoss)};
 }
 function powerToTroops(p){ return Math.max(1, Math.round((Number(p) || 0) / 9)); }
-function applyTroopLoss(frac){   // quita esa fracción de TODAS mis tropas (en el hogar)
+/* quita esa fracción de TODAS mis tropas (en el hogar). R4.2d: kind = raid | assault | pvp_in y ref único del suceso:
+   el servidor aplica la MISMA fracción (acotada) sobre su inventario oficial, una sola vez por ref. */
+function applyTroopLoss(frac, kind, ref){
   let lost = 0;
   TROOPS.forEach(t => { const have = Math.floor(state.troops[t.id] || 0), l = Math.min(have, Math.round(have * frac)); if(l > 0){ state.troops[t.id] = have - l; lost += l; } });
+  if(lost > 0 && typeof troopsReportLoss === 'function') troopsReportLoss(kind || 'raid', ref || (String(kind || 'raid') + ':' + Date.now() + Math.floor(Math.random() * 99999)), frac);
   return lost;
 }
 function castleEpicText(kind, A, D, res){
@@ -5085,7 +5153,7 @@ function startCastleAssault(idx, pct){
   const frac = Math.max(0.25, Math.min(1, pct / 100));
   const mine = getTotalPower() * frac, dp = npcCastlePower(tile), res = resolveCastleBattle(mine, dp);
   const aTroops = Math.floor(TROOPS.reduce((a, t) => a + (state.troops[t.id] || 0), 0) * frac), dTroops = powerToTroops(dp);
-  const sentLoss = applyTroopLoss(res.attLoss * frac);
+  const sentLoss = applyTroopLoss(res.attLoss * frac, 'assault');
   res.aLost = sentLoss; res.dLost = Math.round(dTroops * res.defLoss);
   const me = ensurePlayerState(), A = {name:me.name, tag:(state.guild && state.guild.tag && state.guild.id) ? state.guild.tag : '', kingdom:state.serverName || 'Valoria', power:Math.round(mine), troops:aTroops, me:true};
   const D = {name:npcLeaderInfo(tile).name, tag:npcLeaderInfo(tile).tag, kingdom:npcKingdomOf(tile), power:Math.round(dp), troops:dTroops};
@@ -5125,7 +5193,7 @@ function npcRaid(force){
   // Perspectiva del ATACANTE (NPC): ratio alto = captura; bajo = derrota (para nosotros: defensa exitosa)
   const rr = resolveCastleBattle(attP, defP), info = npcLeaderInfo(tile);
   const myTroops = Math.floor(TROOPS.reduce((a, t) => a + (state.troops[t.id] || 0), 0));
-  const dLost = applyTroopLoss(rr.defLoss), aTroops = powerToTroops(attP);
+  const dLost = applyTroopLoss(rr.defLoss, 'raid'), aTroops = powerToTroops(attP);
   rr.aLost = Math.round(aTroops * rr.attLoss); rr.dLost = dLost;
   const me = ensurePlayerState(), A = {name:info.name, tag:info.tag, kingdom:npcKingdomOf(tile), power:Math.round(attP), troops:aTroops};
   const D = {name:me.name, tag:(state.guild && state.guild.id) ? state.guild.tag : '', kingdom:state.serverName || 'Valoria', power:Math.round(defP), troops:myTroops, me:true};

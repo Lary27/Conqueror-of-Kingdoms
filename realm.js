@@ -216,7 +216,7 @@ function realmApplyOutgoing(d, idx, pct){
   const frac = Math.max(0.25, Math.min(1, pct / 100)), kind = d.outcome;
   const aTroops = Math.floor(TROOPS.reduce((a, t) => a + (state.troops[t.id] || 0), 0) * frac), dTroops = powerToTroops(d.def_power);
   const res = {ratio: +d.ratio, outcome: kind, attLoss: +d.att_loss, defLoss: +d.def_loss, defRemaining: Math.max(0, 1 - d.def_loss)};
-  res.aLost = applyTroopLoss(res.attLoss * frac); res.dLost = Math.round(dTroops * res.defLoss);
+  res.aLost = applyTroopLoss(res.attLoss * frac, 'assault'); res.dLost = Math.round(dTroops * res.defLoss);
   const me = ensurePlayerState(), A = {name: me.name, tag: (state.guild && state.guild.tag && state.guild.id) ? state.guild.tag : '', kingdom: state.serverName || 'Valoria', power: Math.round(d.att_power), troops: aTroops, me: true};
   const D = {name: d.defender_name, tag: d.defender_tag || '', kingdom: state.serverName || 'Valoria', power: Math.round(d.def_power), troops: dTroops};
   let extra = '';
@@ -256,7 +256,7 @@ function realmApplyIncoming(a){
   const outcome = a.outcome, kind = outcome === 'defeat' ? 'defended' : outcome, defLoss = +a.def_loss, attLoss = +a.att_loss;
   const myTroops = Math.floor(TROOPS.reduce((x, t) => x + (state.troops[t.id] || 0), 0)), aTroops = powerToTroops(a.att_power);
   const res = {ratio: +a.ratio, outcome, attLoss, defLoss, defRemaining: Math.max(0, 1 - defLoss)};
-  res.dLost = applyTroopLoss(defLoss); res.aLost = Math.round(aTroops * attLoss);
+  res.dLost = applyTroopLoss(defLoss, 'pvp_in', 'pvp:' + a.id); res.aLost = Math.round(aTroops * attLoss);
   const me = ensurePlayerState(), A = {name: a.attacker_name, tag: a.attacker_tag || '', kingdom: state.serverName || 'Valoria', power: Math.round(a.att_power), troops: aTroops};
   const D = {name: me.name, tag: (state.guild && state.guild.id) ? state.guild.tag : '', kingdom: state.serverName || 'Valoria', power: Math.round(a.def_power), troops: myTroops, me: true};
   let extra = '';
