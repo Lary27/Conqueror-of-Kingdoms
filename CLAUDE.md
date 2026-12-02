@@ -1,0 +1,54 @@
+# Conqueror of Kingdoms — Guía del proyecto (leer primero)
+
+Juego de estrategia 4X móvil (JS vanilla, sin framework) con Supabase.
+Meta del dueño: ser mejor que Lords Mobile y Rise of Kingdoms.
+El dueño NO es programador: Claude es el experto. Hablar en español, claro, paso a paso.
+
+## Cómo trabajar (preferencias del dueño)
+- Trabajar por BLOQUES pequeños para no agotar el límite. Al terminar uno, seguir con el siguiente.
+- Entregar archivos COMPLETOS, nunca truncados.
+- No cambiar ids, clases ni nombres de funciones existentes.
+- Mantener los comentarios guía (QUÉ ES / EDITAR / REEMPLAZAR / NO TOCAR) y añadirlos en código nuevo.
+- Al terminar cada bloque: probar, aplicar SQL en Supabase (conector), subir a `main` en GitHub y decir qué archivos cambiaron y qué debe probar el dueño.
+- Explicar siempre los pasos de GitHub/Supabase si el dueño debe hacer algo a mano.
+- No decir "no pude hacerlo"; intentar con las herramientas disponibles y decir con claridad qué falta.
+
+## Archivos
+- `index.html`: catálogos, interfaz, CSS, hojas/modales, arranque.
+- `game.js`: estado, guardado, energía, barridos, EXP, GameHooks, líder, prisión, asaltos, incursiones NPC.
+- `map.js`: mapa del reino, efectos visuales del líder.
+- `auth.js`: login, selector de servidor. Expone `window.COKAuth = {client, ready}`.
+- `alliance.js`: sistema de alianzas/gremios (RPC de Supabase).
+- `sync.js`: sincroniza eventos de líder y feed de ataques con Supabase.
+- `supabase_multiplayer_fase1.sql`, `supabase_alianzas.sql`, `supabase_prision.sql`: SQL ya aplicado (respaldo, idempotente).
+
+## Reglas técnicas importantes
+- Scripts clásicos (variables globales). Orden de carga: catálogos → supabase-js (CDN) → game.js → render/controles → map.js → auth.js → alliance.js → sync.js → arranque (espera `window.COKAuth.ready`).
+- Las constantes usadas por `sanitizeState`/`loadState` deben definirse ANTES de `let state = loadState()`.
+- `saveState` pasa por `sanitizeState` y reemplaza objetos anidados: no guardar referencias viejas.
+- En comentarios de bloque nunca escribir `*/`.
+- Supabase: clave pública solo en el cliente. Tablas con RLS de solo lectura; las escrituras van por funciones RPC `SECURITY DEFINER` (search_path vacío, revocadas a `public`/`anon`, concedidas a `authenticated`). Helper privado en esquema `app_private`.
+- Prueba de RLS: bloque DO que simula un usuario con `set_config('request.jwt.claims', ...)` y `set local role authenticated`, terminando en `RAISE EXCEPTION` para revertir.
+
+## Sistemas ya hechos
+- Energía (máx 200, regen 360 s), barridos, objetos de EXP, bus GameHooks.
+- Alianzas: rangos R5 líder / R4 oficial / R1–R3; reclutamiento público / aprobación / cerrado; crear cuesta 600💎; recompensa de unirse 500💎 una vez. Botón Alianza desde castillo nivel 8 (`CONFIG.allianceCastle`).
+- Prisión (castillo ≥12, 3 celdas), Héroe Líder, captura/ejecución/rescate/revivir, asaltos a castillos (ratio <1 derrota, 1–1.5 victoria, ≥1.5 captura), incursiones NPC.
+- Imágenes pendientes: `ALLIANCE_HERO_IMG` (alliance.js línea ~40) y `PRISON_IMG` (index.html ~línea 3829).
+
+## Límites conocidos
+- Diamantes, tropas y edificios viven en localStorage (el cliente puede editarlos). Se arreglará en R4.
+- Bonos de "tecnología" de alianza aún no se aplican en el juego.
+- Pendiente del dueño: activar "leaked password protection" en Supabase (Authentication → Password security).
+- El entorno de pruebas no tiene internet: se usa Supabase simulado; pruebas multijugador reales requieren GitHub Actions o entorno real.
+
+## PLAN DE BLOQUES (el dueño puede añadir bloques aquí; Claude los sigue en orden)
+Estado: [ ] pendiente · [x] hecho
+
+- [ ] **R1 Castillos y escudo**: tabla `realm_castles` (server, user, fila, columna, nombre, nivel, poder, alianza, shield_until, last_seen); asignación de casilla libre por el servidor (RPC); escudo de novato 3 días con hora del servidor (no atacar ni ser atacado). Mapa que crece al llenarse; casilla liberada tras 30 días inactivo.
+- [ ] **R2 Jugadores en el mapa**: mostrar castillos reales con Realtime (nombre, nivel, alianza, icono de escudo).
+- [ ] **R3 Ataques validados**: asaltos entre jugadores validados por el servidor (escudo, cooldowns, resultado), reutilizando prisión y héroe líder.
+- [ ] **R4 Anti-trampa**: mover diamantes, tropas y edificios al servidor, en partes pequeñas.
+
+### Bloques añadidos por el dueño
+(Escribir aquí nuevas ideas, una línea cada una. Ejemplo: `- [ ] **R5 Nombre**: qué debe hacer`)
