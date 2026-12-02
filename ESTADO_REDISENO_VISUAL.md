@@ -4,9 +4,9 @@
 > No refleja ni modifica el estado de los bloques técnicos R1–R6.
 
 ## Resumen
-- **Último subbloque completado:** V9 — Accesos laterales (+ ajustes pedidos por el dueño tras V9: chat en el HUD y 2 filas de obra)
-- **Siguiente pendiente:** V10 — Ventanas y paneles emergentes
-- Subbloques: V1 [x] · V2 [x] · V3 [x] · V4 [x] · V5 [x] · V6 [x] · V7 [x] · V8 [x] · V9 [x] · V10 [ ] · V11 [ ] · V12 [ ] · V13 [ ] · V14 [ ] · V15 [ ] · V16 [ ]
+- **Último subbloque completado:** V11 — Navegación inferior
+- **Siguiente pendiente:** V12 — Tutorial de la Princesa Jess
+- Subbloques: V1 [x] · V2 [x] · V3 [x] · V4 [x] · V5 [x] · V6 [x] · V7 [x] · V8 [x] · V9 [x] · V10 [x] · V11 [x] · V12 [ ] · V13 [ ] · V14 [ ] · V15 [ ] · V16 [ ]
 
 ## Cambio extra pedido por el dueño (antes de V2): VIP «Próximamente»
 - Autorizado expresamente por el dueño; excepción a la regla 7 (no inventar elementos).
@@ -23,6 +23,31 @@
 - **LÍMITES (importantes):** (1) El chat Mundial/Gremio es SIMULADO en local (NPC de game.js): no hay chat multijugador real en Supabase; solo el feed de ataques está sincronizado (`sync.js`). Un chat en vivo entre jugadores necesita un bloque técnico nuevo con SQL (tabla + Realtime + RPC); no se hizo porque este plan visual no toca Supabase. (2) El TAG solo aparece en mensajes que traen `tag` (los tuyos con gremio); los NPC no lo tienen. (3) La franja queda sobre la barra guía y el HUD inferior comparte el fondo; la barra guía queda justo debajo del chat.
 - **Pruebas:** `node --check` OK; llaves CSS 962/962; sin IDs duplicados; prueba Node con DOM simulado de la franja (formato Mundial/Gremio, badge, brillo al llegar ataque, apagado al abrir chat): OK.
 - **No probado:** aspecto real en Android, legibilidad del texto sobre zonas claras del mapa, rendimiento de la animación, ni choque del chat con teclado virtual (la franja no tiene entrada de texto).
+
+## V11 — detalle (navegación inferior)
+- **Archivos modificados:** `index.html` únicamente (CSS nuevo «1.18 · NAVEGACIÓN INFERIOR» + 3 líneas JS al final de `updateNav`). Resto idéntico a V10. Sin SQL ni Supabase.
+- **Destinos reales (no se creó ninguno):** 🗺️ Aventura (`#navAdventure`), 🦸 Héroes (`#navHeroes`), 🎒 Depósito (`#navBags`), 🤝 Alianza (`#navAlliance`). Ciudad, Reino, Ejército y Más NO existen como destinos de la barra (Ciudad⇄Reino es `#realmSwitchBtn`; Ejército es una hoja sin botón en la barra), así que no se añadieron.
+- **Qué cambia:** (1) botones con alto táctil mínimo 44 px, icono 19 px y etiqueta de una línea con «…»; (2) la barra se centra y cada botón mide como máximo 112 px, así con 1 o 2 destinos visibles ya no se estiran a todo el ancho; (3) relleno lateral con áreas seguras; (4) NUEVO estado activo: el botón del destino abierto se resalta en dorado con una rayita inferior (`.active`), lo marca `updateNav()` cada segundo: Héroes = hoja `heroes`, Alianza = hoja `alliance`, Depósito = hoja `deposit`, Aventura = pantalla de Aventura o Campaña abierta; (5) ≤359 px: separación y letra algo menores.
+- **No tapa el mapa:** la barra está en el flujo de `.bottom-dock` (no flota) y el escenario ocupa el resto; no se añadió altura (antes ≈44 px, ahora mínimo 44 px).
+- **Conservado:** ids, `data-nav`, `onclick`, visibilidad progresiva y ocultar la barra entera si no hay destinos o hay tutorial (`updateNav`), insignia `#alDot` de alliance.js (sigue dentro de la esquina del botón), retorno a la ciudad al cerrar la hoja.
+- **Pruebas:** `node --check` OK (todos los `.js` y el script principal de `index.html`); llaves CSS 990/990; comentarios 72/72; sin IDs duplicados nuevos; prueba en Node con DOM simulado de `updateNav` (ninguno activo, Héroes, Alianza, Depósito, Aventura, apagado y barra oculta sin destinos): 7/7 OK; diff contra V10: 15 líneas añadidas, 0 borradas.
+- **No probado:** aspecto real en Android (320/360/412 px), el resaltado dorado con una hoja abierta (el fondo oscuro lo atenúa), ni la barra con 4 etiquetas largas en 320 px.
+- **Límite:** el estado activo es solo visual; con la hoja abierta el fondo oscuro tapa la barra, por lo que el resaltado se ve atenuado.
+
+## V10 — detalle (ventanas y paneles emergentes)
+- **Archivos modificados:** `index.html` únicamente, solo CSS (nuevo bloque «1.17 · VENTANAS Y PANELES EMERGENTES» al final del `<style>`; 34 líneas añadidas, 0 borradas). `game.js` y demás módulos idénticos a V9b. Sin SQL ni Supabase.
+- **Ventanas existentes unificadas (no se creó ninguna, mismo contenido y lógica):** hojas `#sheet`, modales `#heroModal`/`#infoModal`, `#techDetailModal` y cabeceras de las pantallas completas.
+- **Qué cambia:**
+  1. Hojas: la cabecera (`.sheet>.sh-head:first-child`, título + ✕) queda FIJA arriba mientras el contenido se desplaza (antes el ✕ se iba con el scroll en hojas largas); borde superior dorado; alto máximo `min(85dvh, 100dvh − área segura − 48px)`; `overscroll-behavior:contain`; títulos largos con «…».
+  2. Botón ✕ (`.x`, `.td-close`): 36 px visibles y zona táctil de 44 px (extensión invisible con `::after`).
+  3. Modales: marco dorado, relleno con áreas seguras (`max(14px, env(...))`) y alto máximo en `dvh` (antes `#heroModalCard` usaba `88vh`, que en Android con barra de URL podía salirse de la pantalla). El fondo oscuro siempre deja margen tocable para cerrar.
+  4. `#shieldChip` y `#noLeaderChip` pasan de z-index 30 a 19 (con `!important`, porque el de `#shieldChip` es estilo en línea de `realm.js`): antes se pintaban ENCIMA de hojas y de la pantalla de Tecnología; ahora quedan debajo. Siguen por encima del mapa y del HUD.
+  5. Pantallas completas: botones de volver (`.tech-back`, `.col-back`, `.ts-btn`) con alto táctil mínimo 36 px; títulos de `.sum-top`/`.ts-top` recortados con «…»; el Coliseo ahora respeta áreas seguras arriba y abajo; el cuerpo del Trono deja el área segura inferior.
+- **Comprobado en el código (sin cambios necesarios):** las pantallas completas ya tienen scroll interno (`.sum-body`, `.col-body`, `.tech-body`, `.ts-body`); los flujos que abren una hoja desde una pantalla completa (Invocación → tienda, Tecnología → depósito) ya cierran la pantalla antes, así que ninguna hoja queda detrás.
+- **Pruebas ejecutadas:** `node --check` OK en todos los `.js` y en los 2 `<script>` con código de `index.html`; llaves CSS 981/981; comentarios 71/71; sin IDs duplicados; diff contra V9b: solo `index.html`, 34 líneas añadidas y ninguna borrada.
+- **No probado:** aspecto real en Android (320/360/412 px); comportamiento de `position:sticky` en la cabecera de cada hoja (alianza, correo, chat, héroes, prisión…) con contenido largo; modal de héroe con contenido muy largo (su ✕ sigue arriba de la tarjeta; se cierra también tocando el fondo); tutorial encima de ventanas (z-index 80, queda para V12).
+- **Límites conocidos:** (1) el ✕ del modal de héroe NO es fijo (su cabecera mide ~130 px por el arte; fijarla comería demasiada pantalla): se cierra tocando fuera de la tarjeta. (2) Las hojas cuyo primer elemento no es `.sh-head` (p. ej. cabecera anidada) no tienen cabecera fija; siguen como antes. (3) No se añadió cierre con el botón «Atrás» de Android (cambiaría la navegación).
+- **Si algo se ve raro:** quitar la regla `.sheet>.sh-head:first-child` devuelve la cabecera que se desplaza; quitar `#shieldChip,#noLeaderChip{...}` devuelve el z-index antiguo.
 
 ## V9 — detalle (accesos laterales)
 - **Archivos modificados:** `index.html` únicamente (`game.js` idéntico). Sin SQL ni Supabase.

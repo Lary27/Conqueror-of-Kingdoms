@@ -1596,6 +1596,52 @@ body.tut-lock .chat-strip{display:none!important}
 .qd-free small{display:block;margin-top:2px;font-size:10.5px;font-weight:600;color:#cfd8ea;white-space:normal;line-height:1.25}
 @media (max-width:359px){.cs-l{font-size:12px}:root{--chat-h:46px}}
 @media (prefers-reduced-motion:reduce){.chat-strip.glow .cs-corner,.chat-strip.glow .cs-corner::after{animation:none}}
+/* ───────── 1.17 · VENTANAS Y PANELES EMERGENTES (V10 del rediseño de HUD) ─────────
+   QUÉ ES:        Unifica la presentación de las ventanas que YA existen: hojas inferiores (#sheet), modales de héroe/info (#heroModal, #infoModal), detalle de tecnología (#techDetailModal) y cabeceras de pantallas completas. Solo CSS: no cambia contenido, formularios ni lógica.
+   ✏️ EDITAR:      Colores/bordes aquí (usa los tokens --ui-*). El borde dorado de las ventanas es var(--ui-line).
+   🔁 REEMPLAZAR:  Para cambiar el cierre de una ventana edita su onclick en el JS, no esta regla.
+   NO TOCAR:      Ids (#sheetWrap, #sheet, #backdrop, #heroModal, #infoModal), clases .sheet/.sh-head/.x/.hm-card ni los z-index de las pantallas completas. */
+
+/* 1) Hojas inferiores: la cabecera (título + ✕) se queda fija arriba mientras el contenido se desplaza. */
+.sheet{max-height:85dvh;max-height:min(85dvh,calc(100dvh - var(--ui-safe-t) - 48px));border-top:2px solid var(--ui-line);overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.sheet>.sh-head:first-child{position:sticky;top:0;z-index:6;margin:-12px -14px 12px;padding:12px 14px 8px;background:var(--panel);border-bottom:1px solid var(--ui-line-soft)}
+.sh-head h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 2) Botón de cierre ✕ unificado: 36 px visibles y zona táctil de 44 px (la extensión no cambia el diseño). */
+.x{position:relative;width:36px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;line-height:1;border:1px solid var(--ui-line-soft);background:rgba(255,255,255,.1)}
+.x::after{content:"";position:absolute;inset:-4px}
+.x:active{background:rgba(255,255,255,.22)}
+.td-close{position:relative;width:36px;height:36px}
+.td-close::after{content:"";position:absolute;inset:-4px}
+
+/* 3) Modales: marco dorado, respetan áreas seguras y nunca superan la pantalla visible (dvh en vez de vh). El fondo oscuro siempre deja margen tocable para cerrar. */
+#heroModal,#infoModal{padding:max(14px,var(--ui-safe-t)) max(14px,var(--ui-safe-r)) max(14px,var(--ui-safe-b)) max(14px,var(--ui-safe-l));overscroll-behavior:contain}
+.hm-card{border:2px solid var(--ui-line);box-shadow:var(--ui-shadow-3);overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#heroModalCard,#infoModalCard{max-height:88vh;max-height:calc(100dvh - 28px - var(--ui-safe-t) - var(--ui-safe-b))}
+#techDetailModal{padding:max(16px,var(--ui-safe-t)) 16px max(16px,var(--ui-safe-b))}
+.td-card{max-height:calc(100dvh - 32px - var(--ui-safe-t) - var(--ui-safe-b));overscroll-behavior:contain}
+
+/* 4) Avisos centrales fijos (escudo y sin líder): quedan DEBAJO de hojas y pantallas (antes z-index 30 los pintaba encima). */
+#shieldChip,#noLeaderChip{z-index:19!important}
+
+/* 5) Pantallas completas: botones de volver con tamaño táctil, títulos largos recortados y áreas seguras. */
+.tech-back,.col-back,.ts-btn{min-height:var(--ui-touch-sm);display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;flex:none}
+.sum-top>div:nth-child(2){flex:1;min-width:0;margin:0 8px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ts-top h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#coliseumScreen{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+.ts-body{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+/* ───────── 1.18 · NAVEGACIÓN INFERIOR (V11 del rediseño de HUD) ─────────
+   QUÉ ES:        Ordena la barra .nav (dentro de .bottom-dock) con los 4 destinos que YA existen: Aventura, Héroes, Depósito y Alianza. Solo cambia la presentación y marca el destino activo; la visibilidad progresiva (updateNav) sigue igual.
+   ✏️ EDITAR:      Colores del estado activo (.nav button.active) y ancho máximo de cada botón (grid-auto-columns).
+   🔁 REEMPLAZAR:  Para añadir un destino real crea el botón en el HTML y súmalo a updateNav (vis y act).
+   NO TOCAR:      Ids #mainNav, #navAdventure, #navHeroes, #navBags, #navAlliance, el atributo data-nav ni .al-dot (alliance.js). La barra está en el flujo (no flota), por eso nunca tapa el mapa: el escenario ocupa el resto. */
+.nav{justify-content:center;grid-auto-columns:minmax(0,112px);gap:6px;padding:6px max(8px,var(--ui-safe-r)) 7px max(8px,var(--ui-safe-l))}
+.nav button{min-width:0;min-height:var(--ui-touch);justify-content:center}
+.nav button .ico{font-size:19px}
+.nav button>span[data-t]{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.nav button.active{border-color:var(--ui-gold);background:linear-gradient(180deg,#2b3f68,#1c2c4a);color:var(--ui-gold-hi);box-shadow:0 3px 0 #070c17,0 0 10px rgba(255,209,102,.35)}
+.nav button.active::after{content:"";position:absolute;left:30%;right:30%;bottom:3px;height:2px;border-radius:2px;background:var(--ui-gold)}
+@media (max-width:359px){.nav{gap:4px}.nav button>span[data-t]{font-size:10.5px}}
 </style>
 
 </head>
@@ -2985,6 +3031,9 @@ function updateNav(){
   });
   const nav = document.getElementById('mainNav');
   if(nav) nav.style.display = n ? '' : 'none';
+  // V11: destino activo (solo marca visual; no cambia la navegación)
+  const act = {navAdventure: !!(adventureUI.open || campaignUI.open), navHeroes: sheetMode === 'heroes', navBags: sheetMode === 'deposit', navAlliance: sheetMode === 'alliance'};
+  Object.keys(act).forEach(id => { const e = document.getElementById(id); if(e) e.classList.toggle('active', act[id]); });
 }
 function tutFocus(){
   const i = tutTargetIdx();
