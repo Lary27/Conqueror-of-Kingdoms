@@ -12,8 +12,9 @@
    ⛔ NO TOCAR:    Nombres de RPC (troops_get / troops_train_start / troops_train_claim / troops_train_skip / troops_admin_grant:
                   coinciden con supabase_reino_r4_2a.sql) y las funciones troopsServerMode / troopsClaim / troopsStart / troopsSkip
                   (las llama game.js).
-   LÍMITE:        state.troops (cuántas tropas tienes) sigue siendo local hasta R4.2c y R4.2d. Aquí solo se protege el
-                  ENTRENAMIENTO. Los recursos que cuesta entrenar los valida R4.3.
+   LÍMITE:        state.troops (cuántas tropas tienes) sigue siendo local hasta R4.2d. Se protege el ENTRENAMIENTO (R4.2b) y las
+                  MARCHAS de recolección (R4.2c: el servidor retiene las tropas que salen y solo devuelve lo que salió).
+                  Los recursos que cuesta entrenar los valida R4.3. Las recompensas de lo recolectado, R4.4.
    ──────────────────────────────────────────────────────────────────────── */
 const TROOPS_CFG = {retrySec: 20, refreshSec: 180, initTimeoutMs: 8000, claimRetryMs: 5000};
 
@@ -47,6 +48,7 @@ function troopsInit(){
       if(error) throw error;
       troopsSeeded = true;
       await troopsAdoptQueues(data.queue || []);
+      troopsDrainOutbox();   // R4.2c: tropas que estaban volviendo cuando se cerró el juego
       return true;
     }catch(e){ console.warn('[troops] init', e && e.message); return false; }
     finally{ troopsInitP = null; }
@@ -168,12 +170,80 @@ async function troopsSkip(cat){
   }finally{ troopsBusy = false; troopsEpoch++; }
 }
 
+/* ══ R4.2c · Tropas FUERA del castillo (marchas ahora; agrupaciones y trono en R4.2d) ══════════════════
+   Salir = troopsLock: el servidor retira las tropas de tu inventario oficial y las guarda con un ref (el id de la marcha).
+   Volver = troopsRelease: se pone en una cola de salida persistente (state.troopOutbox) y se envía al servidor con
+   reintentos; el servidor devuelve como máximo lo que salió. Sin red, las tropas quedan guardadas y vuelven al reconectar. */
+function troopsListToMap(list){
+  const o = {};
+  (list || []).forEach(a => { if(a && a.id && Number(a.qty) > 0) o[a.id] = (o[a.id] || 0) + Math.floor(Number(a.qty)); });
+  return o;
+}
+function troopsOutbox(){ if(!Array.isArray(state.troopOutbox)) state.troopOutbox = []; return state.troopOutbox; }
+function troopsIsRejection(error){ return !!(error && typeof error.code === 'string' && /^[0-9A-Z]{5}$/.test(error.code) && error.code !== 'PGRST301'); }
+
+/* Salida: true = el servidor retuvo las tropas y el juego puede enviarlas. Sin sesión (pruebas locales): siempre true. */
+async function troopsLock(kind, ref, map){
+  if(!troopsReady()) return true;
+  try{
+    if(!troopsSeeded && !(await troopsInit())){ toast('⚠️ Sin conexión con el servidor: las tropas no salieron'); return false; }
+    await troopsDrainOutbox();   // primero vuelven las tropas pendientes, para que el inventario del servidor esté al día
+    const {data, error} = await troopsWithTimeout(window.COKAuth.client.rpc('troops_lock', {p_server: troopsServer(), p_ref: String(ref), p_kind: kind, p_troops: map}));
+    if(error) throw error;
+    if(!data.ok){
+      const msg = {not_enough_troops: '⚔️ El servidor no confirma que tengas esas tropas', too_many_out: '🚩 Ya tienes demasiadas tropas fuera del castillo',
+                   too_many_refs: '🚩 Ya tienes demasiadas salidas abiertas', ref_in_use: '⚠️ Esa salida ya existe'}[data.error];
+      toast(msg || '⚠️ El servidor no dejó salir a las tropas');
+      return false;
+    }
+    return true;
+  }catch(e){
+    console.warn('[troops] lock', e && e.message);
+    toast('⚠️ No se pudo enviar: sin conexión o el servidor lo rechazó');
+    return false;
+  }
+}
+
+/* Vuelta: se encola y se envía. game.js ya suma las tropas en pantalla; el servidor pone el tope. */
+function troopsRelease(ref, returnedMap){
+  if(!troopsReady()) return;
+  const q = troopsOutbox();
+  if(q.some(x => x.ref === String(ref))) return;
+  q.push({ref: String(ref).slice(0, 80), returned: {...(returnedMap || {})}});
+  if(q.length > 60) q.splice(0, q.length - 60);
+  try{ saveState(); }catch(e){}
+  troopsDrainOutbox();
+}
+
+let troopsDrainP = null;
+function troopsDrainOutbox(){
+  if(troopsDrainP) return troopsDrainP;
+  troopsDrainP = (async () => {
+    await Promise.resolve();
+    try{
+      while(troopsReady() && troopsSeeded && troopsOutbox().length){
+        const q = troopsOutbox()[0];
+        let res;
+        try{ res = await troopsWithTimeout(window.COKAuth.client.rpc('troops_unlock', {p_server: troopsServer(), p_ref: q.ref, p_returned: q.returned})); }
+        catch(e){ break; }   // sin red: se reintenta luego
+        if(res.error){
+          if(!troopsIsRejection(res.error)) break;
+          console.warn('[troops] unlock rechazado', q.ref, res.error.message);
+        }
+        troopsOutbox().shift();
+        try{ saveState(); }catch(e){}
+      }
+    }finally{ troopsDrainP = null; }
+  })();
+  return troopsDrainP;
+}
+
 /* ── Arranque: misma sesión que auth.js ── */
 (function troopsBoot(){
   if(!window.COKAuth || !window.COKAuth.ready) return;
   window.COKAuth.ready.then(sess => {
     troopsSession = sess;
-    setInterval(() => { if(!document.hidden && !troopsSeeded) troopsInit(); }, TROOPS_CFG.retrySec * 1000);
+    setInterval(() => { if(!document.hidden){ if(!troopsSeeded) troopsInit(); else troopsDrainOutbox(); } }, TROOPS_CFG.retrySec * 1000);
     setInterval(() => { if(!document.hidden) troopsRefresh(); }, TROOPS_CFG.refreshSec * 1000);
     document.addEventListener('visibilitychange', () => { if(!document.hidden) troopsRefresh(); });
   }).catch(() => {});

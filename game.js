@@ -165,6 +165,7 @@ function defaultState(){
     npcRaid: {next:0, shield:0},
     syncQueue: [],
     walletQueue: [],
+    troopOutbox: [],   // R4.2c: tropas que vuelven y el servidor aún no ha confirmado (troops.js)
     guildReward: false,   // recompensa única «Únete a un gremio» (alliance.js; también se valida en Supabase)
     freeExp: 0,
     mail: [], chat: [], chatGuild: [], chatAtk: [], rallies: [],
@@ -2908,7 +2909,9 @@ function renderMarchSheet(){
     <button type="button" class="btn sm" style="width:100%;margin-top:6px" onclick="marchGo()">⛏️ Recolectar</button>`;
   marchRefresh();
 }
-function marchGo(){
+let marchGoBusy = false;   // evita doble toque mientras el servidor retiene las tropas (R4.2c)
+async function marchGo(){
+  if(marchGoBusy) return;
   const d = marchDraft; if(!d) return;
   const tile = state.realm[d.idx]; ensureMarches();
   if(!tile || tile.kind !== 'node' || tile.marchId){ toast('Ese nodo ya no está disponible'); return closeSheet(); }
@@ -2918,17 +2921,33 @@ function marchGo(){
   if(st.n <= 0){ toast('⚔️ Selecciona al menos 1 tropa'); return; }
   if(st.n > getMarchMaxTroops()){ toast('Excedes la capacidad de marcha'); return; }
   const troops = [];
-  TROOP_TYPES.forEach(cat => allocTroops(cat, d.troops[cat]).forEach(a => { state.troops[a.id] -= a.qty; troops.push(a); }));
+  TROOP_TYPES.forEach(cat => allocTroops(cat, d.troops[cat]).forEach(a => troops.push(a)));   // reparto: aún no se descuenta
+  const mid = 'mr' + Date.now() + Math.floor(Math.random() * 999);
+  // R4.2c: el SERVIDOR retiene las tropas antes de que salgan (sin sesión devuelve true: modo local)
+  marchGoBusy = true;
+  let locked = false;
+  try{ locked = (typeof troopsLock === 'function') ? await troopsLock('march', mid, troopsListToMap(troops)) : true; }
+  finally{ marchGoBusy = false; }
+  if(!locked) return;
+  // Tras la espera, el estado pudo cambiar: si ya no se puede salir, las tropas vuelven al inventario oficial
+  if(marchDraft !== d || tile.marchId || state.marches.length >= MARCH_SLOTS || !troops.every(a => (state.troops[a.id] || 0) >= a.qty)){
+    if(typeof troopsRelease === 'function') troopsRelease(mid, troopsListToMap(troops));
+    toast('⚠️ La marcha ya no era posible · tropas devueltas'); return;
+  }
+  troops.forEach(a => { state.troops[a.id] -= a.qty; });
   const lead = troops.slice().sort((a, b) => troopMarchSpeed(a.id) - troopMarchSpeed(b.id))[0];   // la tropa más lenta da el icono de la marcha
   const leadT = lead && TROOPS.find(x => x.id === lead.id);
-  const m = {id:'mr' + Date.now() + Math.floor(Math.random() * 999), idx:d.idx, from:getMyRealmIndex(), res:tile.res, lv:tile.lv, gain:st.gain, troops, heroes,
+  const m = {id:mid, idx:d.idx, from:getMyRealmIndex(), res:tile.res, lv:tile.lv, gain:st.gain, troops, heroes,
     ico: leadT ? leadT.ico : '🚩', phase:'go', t:0, travel:st.travel, speed:st.speed, dist:st.dist, rate:st.rate, gatherSecs:st.gatherSecs, gathered:0};
   state.marches.push(m);
   tile.marchId = m.id;
   marchDraft = null; saveState(); closeSheet(); renderMap(); renderHUD();
   toast(`🚩 Marcha en camino · llega en ${fmtTime(m.travel)}`);
 }
-function returnMarchTroops(m){ (m.troops || []).forEach(a => { state.troops[a.id] = (state.troops[a.id] || 0) + a.qty; }); }
+function returnMarchTroops(m){
+  (m.troops || []).forEach(a => { state.troops[a.id] = (state.troops[a.id] || 0) + a.qty; });
+  if(typeof troopsRelease === 'function') troopsRelease(m.id, troopsListToMap(m.troops));   // R4.2c: el servidor devuelve a su inventario lo que salió (como máximo)
+}
 function freeMarchNode(m){ const t = state.realm[m.idx]; if(t && t.marchId === m.id) delete t.marchId; return t; }
 function finishMarch(m){
   const tile = freeMarchNode(m);
@@ -4840,6 +4859,8 @@ function sanitizeLeaderFor(st){
   if(!Array.isArray(st.syncQueue)) st.syncQueue = [];
   if(!Array.isArray(st.walletQueue)) st.walletQueue = [];   // R4.1: ganancias de 💎 aún sin confirmar por el servidor
   st.walletQueue = st.walletQueue.filter(q => q && typeof q.ref === 'string' && typeof q.reason === 'string' && Number(q.amount) > 0).slice(-60);
+  if(!Array.isArray(st.troopOutbox)) st.troopOutbox = [];   // R4.2c: vueltas de tropas pendientes de confirmar
+  st.troopOutbox = st.troopOutbox.filter(q => q && typeof q.ref === 'string' && q.returned && typeof q.returned === 'object').slice(-60);
   st.syncQueue = st.syncQueue.slice(-60);
   return st;
 }
