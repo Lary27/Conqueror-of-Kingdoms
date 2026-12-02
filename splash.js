@@ -68,15 +68,15 @@ const SPLASH_CFG = {
   /* ── Estilos ─────────────────────────────────────────────────────────── */
   const css = document.createElement('style');
   css.textContent = `
-    #cok-sp{position:fixed;inset:0;z-index:2147483600;overflow:hidden;color:#f8f1dc;font-family:'Trebuchet MS','Segoe UI',system-ui,sans-serif;
+    #cok-sp{position:fixed;inset:0;width:100%;height:100%;height:var(--cok-vh,100dvh);-webkit-text-size-adjust:100%;text-size-adjust:100%;z-index:2147483600;overflow:hidden;color:#f8f1dc;font-family:'Trebuchet MS','Segoe UI',system-ui,sans-serif;
       background:radial-gradient(ellipse at 50% 30%,#3a2a12 0%,#150f08 55%,#050403 100%);transition:opacity .7s ease}
     #cok-sp.out{opacity:0;pointer-events:none}
-    #cok-sp-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.2s ease}
+    #cok-sp-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;opacity:0;transition:opacity 1.2s ease}
     #cok-sp-video.on{opacity:1}
     #cok-sp-shade{position:absolute;inset:0;background:
       linear-gradient(180deg,rgba(0,0,0,.55) 0%,rgba(0,0,0,.05) 32%,rgba(0,0,0,.15) 55%,rgba(0,0,0,.80) 100%),
       radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.6) 100%)}
-    #cok-sp-wrap{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+    #cok-sp-wrap{position:relative;z-index:2;height:100%;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
       padding:max(26px,env(safe-area-inset-top)) 20px max(28px,env(safe-area-inset-bottom));box-sizing:border-box}
     #cok-sp-brand{margin-top:clamp(8px,6vh,60px);text-align:center;animation:cok-sp-rise 1.2s ease both}
     #cok-sp-brand img{max-width:min(78vw,420px);max-height:30vh;filter:drop-shadow(0 6px 18px #000)}
@@ -114,10 +114,30 @@ const SPLASH_CFG = {
     #cok-sp [hidden]{display:none!important}
     @keyframes cok-sp-rise{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
     @media (orientation:landscape) and (max-height:520px){
-      #cok-sp-brand{margin-top:0}#cok-sp-bottom{min-height:0}.cok-sp-btn{padding:10px 14px;font-size:14px}#cok-sp-login{gap:8px}}
+      #cok-sp-wrap{flex-direction:row;justify-content:space-around;align-items:center;gap:20px;padding:max(10px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+      #cok-sp-brand{margin-top:0;flex:1 1 45%}
+      #cok-sp-title{font-size:clamp(22px,6vh,40px)}#cok-sp-sub{font-size:clamp(10px,2.4vh,13px);letter-spacing:.14em}
+      #cok-sp-brand img{max-height:40vh}
+      #cok-sp-bottom{min-height:0;flex:1 1 50%;width:auto;max-width:420px;justify-content:center}
+      .cok-sp-btn{padding:9px 14px;font-size:14px}.cok-sp-btn.main{padding:11px;font-size:15px}#cok-sp-login{gap:7px}#cok-sp-note{min-height:20px}
+      #cok-sp-card{max-height:96%}}
     @media (prefers-reduced-motion:reduce){#cok-sp *{animation:none!important;transition:none!important}}
   `;
   document.head.appendChild(css);
+
+  /* ── Girar el teléfono (arreglo R6.2-fix) ─────────────────────────────────
+     1) Android/iOS «inflan» el texto al girar si no se les prohíbe → HUD y botones gigantes. Se fija text-size-adjust:100%.
+     2) 100dvh puede quedarse con el alto VIEJO justo tras girar → se mide el alto real y se guarda en --cok-vh.
+     3) Tras girar se avisa al juego con eventos «resize» para que el mapa y el HUD se vuelvan a medir. */
+  const fix = document.createElement('style');
+  fix.id = 'cok-sp-fix';
+  fix.textContent = 'html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%}';
+  document.head.appendChild(fix);
+  const syncVh = () => {
+    const h = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+    if(h > 0) document.documentElement.style.setProperty('--cok-vh', Math.round(h) + 'px');
+  };
+  syncVh();
 
   /* ── Estructura ──────────────────────────────────────────────────────── */
   const G_ICON = '<svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.4-4.7 7l7.3 5.7c4.3-4 6.8-9.9 6.8-17.2z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.3-5.7c-2 1.4-4.7 2.3-8.6 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
@@ -159,21 +179,60 @@ const SPLASH_CFG = {
 
   /* ── Video de fondo (con respaldos: vertical → normal → degradado) ───── */
   const video = $('cok-sp-video');
-  const portrait = window.matchMedia && window.matchMedia('(orientation:portrait)').matches;
-  const sources = (portrait && SPLASH_CFG.videoPortrait ? [SPLASH_CFG.videoPortrait] : []).concat([SPLASH_CFG.video]);
-  let srcI = 0, videoReady = false, videoFailed = false;
+  const isPortrait = () => (window.matchMedia ? window.matchMedia('(orientation:portrait)').matches : window.innerHeight >= window.innerWidth);
+  const sourcesFor = port => (port && SPLASH_CFG.videoPortrait ? [SPLASH_CFG.videoPortrait] : []).concat([SPLASH_CFG.video]);
+  let sources = sourcesFor(isPortrait()), curPortrait = isPortrait();
+  let srcI = 0, videoReady = false, videoFailed = false, closed = false;
   function loadVideoSource(){
+    if(closed) return;
     if(srcI >= sources.length){ videoFailed = true; return; }   // sin video: queda el degradado oscuro
     video.src = sources[srcI++];
     video.load();
     const p = video.play(); if(p && p.catch) p.catch(() => {});
   }
   video.addEventListener('error', loadVideoSource);
-  video.addEventListener('canplay', () => { videoReady = true; video.classList.add('on'); const p = video.play(); if(p && p.catch) p.catch(() => {}); });
+  video.addEventListener('canplay', () => { if(closed) return; videoReady = true; video.classList.add('on'); const p = video.play(); if(p && p.catch) p.catch(() => {}); });
   loadVideoSource();
-  document.addEventListener('visibilitychange', () => { if(!document.hidden && videoReady){ const p = video.play(); if(p && p.catch) p.catch(() => {}); } });
-  const firstTap = () => { if(videoReady){ const p = video.play(); if(p && p.catch) p.catch(() => {}); } document.removeEventListener('pointerdown', firstTap); };
+  document.addEventListener('visibilitychange', () => { if(!closed && !document.hidden && videoReady){ const p = video.play(); if(p && p.catch) p.catch(() => {}); } });
+  const firstTap = () => { if(videoReady && !closed){ const p = video.play(); if(p && p.catch) p.catch(() => {}); } document.removeEventListener('pointerdown', firstTap); };
   document.addEventListener('pointerdown', firstTap);   // algunos móviles solo dejan arrancar el video tras el primer toque
+
+  /* Al girar: se mide el alto real, se cambia al video vertical/horizontal que toque y se avisa al juego (varias veces, porque
+     algunos Android tardan en dar las medidas nuevas). */
+  let rotTimers = [];
+  function onRotate(){
+    syncVh();
+    if(!closed){
+      const port = isPortrait();
+      if(port !== curPortrait){
+        curPortrait = port; sources = sourcesFor(port); srcI = 0; videoReady = false; videoFailed = false;
+        video.classList.remove('on'); loadVideoSource();
+      }else if(videoReady){ const p = video.play(); if(p && p.catch) p.catch(() => {}); }
+    }
+    rotTimers.forEach(clearTimeout);
+    rotTimers = [120, 400, 900].map(ms => setTimeout(() => { syncVh(); try{ window.dispatchEvent(new Event('resize')); }catch(e){} }, ms));
+  }
+  window.addEventListener('orientationchange', onRotate);
+  window.addEventListener('resize', syncVh);
+  if(window.visualViewport) window.visualViewport.addEventListener('resize', syncVh);
+  if(window.screen && screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', onRotate);
+
+  /* Cierre limpio: el video se DETIENE y se suelta (si no, en algunos móviles su capa queda pintada encima del juego) */
+  function closeSplash(){
+    if(closed) return; closed = true;
+    rotTimers.forEach(clearTimeout);
+    root.classList.add('out');
+    const kill = () => {
+      try{ video.pause(); video.removeAttribute('src'); video.load(); }catch(e){}
+      root.style.display = 'none';
+      root.remove();
+      document.documentElement.style.removeProperty('--cok-vh');
+      window.removeEventListener('orientationchange', onRotate);
+      window.removeEventListener('resize', syncVh);
+      try{ window.dispatchEvent(new Event('resize')); }catch(e){}   // el HUD y el mapa se miden otra vez ya sin el video
+    };
+    setTimeout(kill, 750);
+  }
 
   /* ── Fase 1: carga ───────────────────────────────────────────────────── */
   const state = {realDone: false, shown: 0, start: performance.now(), finished: false};
@@ -199,7 +258,7 @@ const SPLASH_CFG = {
 
   /* ── Fase 2: botones (o, si ya hay sesión, se desvanece y se ve el selector de servidor de auth.js) ── */
   function onLoaded(){
-    if(hasSession){ root.classList.add('out'); setTimeout(() => root.remove(), 800); return; }
+    if(hasSession){ closeSplash(); return; }
     $('cok-sp-load').classList.add('out');
     const login = $('cok-sp-login');
     setTimeout(() => { login.classList.add('in'); requestAnimationFrame(() => requestAnimationFrame(() => login.classList.add('show'))); }, 450);
