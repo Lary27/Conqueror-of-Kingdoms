@@ -4,9 +4,9 @@
 > No refleja ni modifica el estado de los bloques técnicos R1–R6.
 
 ## Resumen
-- **Último subbloque completado:** V11 — Navegación inferior
-- **Siguiente pendiente:** V12 — Tutorial de la Princesa Jess
-- Subbloques: V1 [x] · V2 [x] · V3 [x] · V4 [x] · V5 [x] · V6 [x] · V7 [x] · V8 [x] · V9 [x] · V10 [x] · V11 [x] · V12 [ ] · V13 [ ] · V14 [ ] · V15 [ ] · V16 [ ]
+- **Último subbloque completado:** V12 — Tutorial de la Princesa Jess
+- **Siguiente pendiente:** V13 — Notificaciones, cofres e indicadores
+- Subbloques: V1 [x] · V2 [x] · V3 [x] · V4 [x] · V5 [x] · V6 [x] · V7 [x] · V8 [x] · V9 [x] · V10 [x] · V11 [x] · V12 [x] · V13 [ ] · V14 [ ] · V15 [ ] · V16 [ ]
 
 ## Cambio extra pedido por el dueño (antes de V2): VIP «Próximamente»
 - Autorizado expresamente por el dueño; excepción a la regla 7 (no inventar elementos).
@@ -23,6 +23,16 @@
 - **LÍMITES (importantes):** (1) El chat Mundial/Gremio es SIMULADO en local (NPC de game.js): no hay chat multijugador real en Supabase; solo el feed de ataques está sincronizado (`sync.js`). Un chat en vivo entre jugadores necesita un bloque técnico nuevo con SQL (tabla + Realtime + RPC); no se hizo porque este plan visual no toca Supabase. (2) El TAG solo aparece en mensajes que traen `tag` (los tuyos con gremio); los NPC no lo tienen. (3) La franja queda sobre la barra guía y el HUD inferior comparte el fondo; la barra guía queda justo debajo del chat.
 - **Pruebas:** `node --check` OK; llaves CSS 962/962; sin IDs duplicados; prueba Node con DOM simulado de la franja (formato Mundial/Gremio, badge, brillo al llegar ataque, apagado al abrir chat): OK.
 - **No probado:** aspecto real en Android, legibilidad del texto sobre zonas claras del mapa, rendimiento de la animación, ni choque del chat con teclado virtual (la franja no tiene entrada de texto).
+
+## V12 — detalle (tutorial de la Princesa Jess)
+- **Archivos modificados:** `index.html` únicamente (CSS nuevo «1.19 · TUTORIAL DE LA PRINCESA JESS»; función nueva `tutToggleFold()` con la variable `tutFolded`; 2 retoques en `renderTutorial`). Resto idéntico a V11. Sin SQL ni Supabase.
+- **Qué cambia (solo presentación):** diálogo compacto abajo, retrato de 58 px (50 px en ≤359) con aro dorado, globo azul/dorado con «cola» hacia el retrato, cabecera de una línea «Princesa Jess · Lección» + contador verde «n/total», barra de progreso dorado→verde de 4 px, texto de 12,5 px con scroll interno si es largo (máx. 30 % del alto), áreas seguras laterales e inferior, ancho máximo 560 px centrado. La pista de la fase `wait` (`.tut-hint`) puede partirse en 2 líneas y ya no se sale en pantallas estrechas.
+- **Contraíble (nuevo botón ▾):** toca ▾ o el retrato para contraer: queda solo el retrato (con rebote suave) y la píldora «Princesa Jess · n/total ▲». Tocar el retrato o la píldora lo despliega. Cada mensaje o fase nueva vuelve a desplegarlo solo, para que nunca se pierda una instrucción o la recompensa («🎁 Reclamar recompensa»).
+- **Conservado:** retrato (`artHTML`), mensajes, progreso, lecciones, objetivos, `tutNext` (tocar el globo avanza), `tutClaim`, `tutSkip` («Saltar tutorial»), `tutFocus`/`tutMark`, `body.tut-lock`, `pointer-events` (capa `none`, diálogo `auto`), ids y clases originales. El castillo y el mapa siguen visibles y tocables; el tutorial no se desactiva.
+- **Pruebas ejecutadas:** `node --check` OK en los scripts con código de `index.html`; llaves CSS 1019/1019; comentarios 73/73; sin IDs duplicados nuevos (el `'...'` ya existía en V11, es texto de comentario); diff contra V11: 45 líneas añadidas y 2 modificadas, 0 borradas; prueba Node con DOM simulado de `renderTutorial` (HTML con botón contraer y píldora, plegar/desplegar, nuevo mensaje redespliega, fase `claim` conserva Reclamar y Saltar, fase `wait` solo pista): 6/6 OK.
+- **No probado:** aspecto real en Android (320/360/412 px), el retrato con una imagen real (`CONFIG.tutorial.guide.image` sigue en `null`; sale el emoji 👸), cola del globo con fondo degradado, choque del globo con las parcelas del mapa en teléfonos bajos, ni con teclado virtual.
+- **Límites:** (1) el diálogo sigue dibujándose sobre el dock inferior (la navegación ya está oculta en tutorial). (2) Plegado solo visual, no se guarda. (3) El retrato de la imagen de referencia (Princesa rubia) requiere que el dueño suba la imagen y la ponga en `CONFIG.tutorial.guide.image`; no se inventó ningún archivo.
+- **Si algo se ve raro:** quitar el bloque «1.19» devuelve el diálogo anterior (el botón ▾ y la píldora quedarían sin estilo; se pueden ocultar con `.tut-fold,.tut-pill{display:none}`).
 
 ## V11 — detalle (navegación inferior)
 - **Archivos modificados:** `index.html` únicamente (CSS nuevo «1.18 · NAVEGACIÓN INFERIOR» + 3 líneas JS al final de `updateNav`). Resto idéntico a V10. Sin SQL ni Supabase.

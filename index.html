@@ -1642,6 +1642,37 @@ body.tut-lock .chat-strip{display:none!important}
 .nav button.active{border-color:var(--ui-gold);background:linear-gradient(180deg,#2b3f68,#1c2c4a);color:var(--ui-gold-hi);box-shadow:0 3px 0 #070c17,0 0 10px rgba(255,209,102,.35)}
 .nav button.active::after{content:"";position:absolute;left:30%;right:30%;bottom:3px;height:2px;border-radius:2px;background:var(--ui-gold)}
 @media (max-width:359px){.nav{gap:4px}.nav button>span[data-t]{font-size:10.5px}}
+
+/* ───────── 1.19 · TUTORIAL DE LA PRINCESA JESS (V12 del rediseño de HUD) ─────────
+   QUÉ ES:        Presentación compacta del diálogo del tutorial: retrato con aro dorado a la izquierda, globo azul/dorado con "cola" hacia el retrato, barra de progreso y botón para CONTRAER (queda solo el retrato y una píldora «Lección n/total»).
+   EDITAR:        Tamaños del retrato (--tut-ph), colores del globo y del texto aquí. El retrato en imagen se pone en CONFIG.tutorial.guide.image.
+   REEMPLAZAR:    Nada: usa los mismos ids/clases (#tutorialLayer, .tut-dialog, .tut-guide, .tut-box, .tut-name, .tut-progress, .tut-text, .tut-skip, .tut-next, .tut-hint).
+   NO TOCAR:      pointer-events del #tutorialLayer (none) y del diálogo (auto): el mapa debe seguir tocable. El tutorial NUNCA se desactiva desde aquí. */
+:root{--tut-ph:58px}
+.tut-dialog{left:max(8px,var(--ui-safe-l,0px));right:max(8px,var(--ui-safe-r,0px));bottom:calc(8px + env(safe-area-inset-bottom));gap:6px;align-items:flex-end;max-width:560px;margin:0 auto}
+.tut-guide{position:relative;width:var(--tut-ph);height:var(--tut-ph);font-size:36px;background:radial-gradient(circle at 50% 35%,#27406b,#101a30);border:2px solid var(--ui-gold);box-shadow:0 0 0 2px rgba(8,13,24,.9),0 0 12px rgba(255,209,102,.45);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tut-box{position:relative;min-height:0;padding:7px 10px 24px;border:2px solid var(--ui-line);border-color:var(--ui-gold);border-radius:12px;background:var(--ui-grad-panel,var(--panel));box-shadow:0 4px 14px rgba(0,0,0,.55)}
+.tut-box::before{content:"";position:absolute;left:-8px;bottom:16px;width:12px;height:12px;background:inherit;border-left:2px solid var(--ui-gold);border-bottom:2px solid var(--ui-gold);transform:rotate(45deg);border-radius:0 0 0 3px}
+.tut-top{display:flex;align-items:center;gap:6px}
+.tut-name{flex:1;min-width:0;font-size:var(--ui-fs-sm,11px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tut-count{flex:none;font-size:var(--ui-fs-sm,11px);font-weight:900;color:var(--ui-ok,#6ee7b7);font-variant-numeric:tabular-nums}
+.tut-fold{flex:none;position:relative;width:26px;height:26px;padding:0;border-radius:50%;border:1px solid var(--ui-line);background:rgba(255,209,102,.12);color:var(--ui-gold);font-size:13px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
+.tut-fold::after{content:"";position:absolute;inset:-9px}
+.tut-progress{height:4px;margin-top:4px}
+.tut-progress i{background:linear-gradient(90deg,var(--ui-gold),var(--ui-ok,#6ee7b7))}
+.tut-text{font-size:12.5px;line-height:1.35;margin-top:4px;padding-bottom:4px;max-height:min(30dvh,170px);overflow:auto;overscroll-behavior:contain}
+.tut-skip{left:10px;bottom:4px;font-size:10.5px;padding:4px 4px}
+.tut-next{right:10px;bottom:2px;font-size:16px}
+.tut-dialog .btn.gold{min-height:var(--ui-touch-sm,36px)}
+.tut-pill{display:none;align-self:center;padding:6px 12px;border-radius:var(--ui-r-pill,99px);border:1px solid var(--ui-line);background:rgba(8,13,24,.88);color:var(--ui-gold);font-size:var(--ui-fs-sm,11px);font-weight:900;white-space:nowrap;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.5)}
+.tut-dialog.folded .tut-box{display:none}
+.tut-dialog.folded .tut-pill{display:inline-flex;align-items:center;gap:6px}
+.tut-dialog.folded .tut-guide{animation:tutBob .7s infinite alternate}
+.tut-dialog.folded{right:auto;margin:0}
+.tut-hint{max-width:calc(100vw - 16px);display:flex;align-items:center;justify-content:center;gap:4px;white-space:normal;text-align:center;line-height:1.25;font-size:12px;padding:6px 10px;background:rgba(8,13,24,.9);border:1px solid var(--ui-gold);box-shadow:0 3px 10px rgba(0,0,0,.5)}
+.tut-hint .tut-skip{min-height:28px}
+@media (max-width:359px){:root{--tut-ph:50px}.tut-guide{font-size:30px}.tut-text{font-size:12px}}
+@media (min-width:760px){.tut-dialog{left:12px}}
 </style>
 
 </head>
@@ -3049,6 +3080,16 @@ function tutMark(){
   const e = i >= 0 ? document.querySelector(`#map .cell[data-idx="${i}"]`) : null;
   if(e) e.classList.add('tut-target');
 }
+/* ┌─ V12 · CONTRAER EL TUTORIAL ─────────────────────────────────────────────┐
+   │ QUÉ ES:   Muestra u oculta el globo de la Princesa Jess (queda el retrato y una píldora). Solo es visual: no avanza ni salta el tutorial. │
+   │ NO TOCAR: renderTutorial vuelve a desplegarlo al cambiar de mensaje/fase para que nunca se pierda una recompensa o instrucción. │
+   └──────────────────────────────────────────────────────────────────────────┘ */
+let tutFolded = false;
+function tutToggleFold(){
+  tutFolded = !tutFolded;
+  const d = document.querySelector('#tutorialLayer .tut-dialog');
+  if(d) d.classList.toggle('folded', tutFolded);
+}
 function renderTutorial(){
   const L = document.getElementById('tutorialLayer');
   if(!L) return;
@@ -3067,6 +3108,7 @@ function renderTutorial(){
   const key = `${t.step}|${t.phase}|${t.msg}`;
   if(L._k === key) return;
   L._k = key;
+  tutFolded = false;                       // V12: cada mensaje/fase nuevo vuelve a mostrarse desplegado
   const g = CONFIG.tutorial.guide;
   if(t.phase === 'wait'){
     L.innerHTML = `<div class="tut-hint">👉 ${st.hint}<button type="button" class="tut-skip" style="position:static;margin-left:10px" onclick="tutSkip()">Saltar</button></div>`;
@@ -3076,9 +3118,10 @@ function renderTutorial(){
   const text = t.phase === 'claim' ? st.doneMsg : st.msgs[t.msg];
   const total = CONFIG.tutorial.steps.length, progress = Math.min(100, Math.round((t.step / total) * 100));
   L.innerHTML = `<div class="tut-dialog">
-    <div class="tut-guide">${artHTML(g)}</div>
+    <div class="tut-guide" onclick="tutToggleFold()" title="Mostrar / ocultar a la guía">${artHTML(g)}</div>
+    <div class="tut-pill" onclick="tutToggleFold()">${g.name} · ${t.step + 1}/${total} ▲</div>
     <div class="tut-box" ${t.phase === 'dialog' ? 'onclick="tutNext()"' : ''}>
-      <div class="tut-name">${g.name} · Lección ${t.step + 1}/${total}</div>
+      <div class="tut-top"><div class="tut-name">${g.name} · Lección</div><span class="tut-count">${t.step + 1}/${total}</span><button type="button" class="tut-fold" aria-label="Contraer tutorial" onclick="event.stopPropagation();tutToggleFold()">▾</button></div>
       <div class="tut-progress"><i style="width:${progress}%"></i></div>
       <div class="tut-text">${text}</div>
       ${t.phase === 'claim' ? '<button type="button" class="btn gold" style="margin-top:8px" onclick="event.stopPropagation();tutClaim()">🎁 Reclamar recompensa</button>' : '<span class="tut-next">▼</span>'}
