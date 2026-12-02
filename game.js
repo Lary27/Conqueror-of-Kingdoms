@@ -166,6 +166,7 @@ function defaultState(){
     syncQueue: [],
     walletQueue: [],
     troopOutbox: [],   // R4.2c: tropas que vuelven y el servidor aún no ha confirmado (troops.js)
+    resOutbox: [],     // R4.3b: ganancias de recursos aún sin confirmar por el servidor (resources.js)
     guildReward: false,   // recompensa única «Únete a un gremio» (alliance.js; también se valida en Supabase)
     freeExp: 0,
     mail: [], chat: [], chatGuild: [], chatAtk: [], rallies: [],
@@ -1910,7 +1911,7 @@ function tutCheck(){
 function tutClaim(){
   const t = state.tutorial, st = tutStepDef();
   if(!t || !t.active || t.phase !== 'claim') return;
-  Object.keys(st.reward || {}).forEach(k => { state.res[k] = (state.res[k] || 0) + st.reward[k]; });
+  if(st.reward) resEarn(st.reward, 'quest_reward', 'tut:' + t.step);   // R4.3b: el servidor valida la recompensa
   if(st.gems) walletEarn(st.gems, 'quest_reward', 'tut:' + t.step);
   toast('🎁 Recompensa reclamada');
   t.step++; t.msg = 0; t.phase = 'dialog';
@@ -2381,7 +2382,7 @@ function getTotalBags(){
 function useBag(resId, size, silent = false){
   if(getBagCount(resId, size) <= 0) return false;
   state.bags[resId][size] -= 1;
-  state.res[resId] = (state.res[resId] || 0) + size;      // las bolsas pueden superar el tope del almacén
+  resEarn({[resId]: size}, 'bag');      // las bolsas pueden superar el tope del almacén (R4.3b: el servidor lo valida)
   if(!silent){
     saveState();
     const r = RES.find(x => x.id === resId);
@@ -3127,7 +3128,7 @@ function onPlotClick(idx){
   }
 }
 
-function startBuild(idx, bldId){
+async function startBuild(idx, bldId){
   const cell = state.grid[idx];
   if(!cell) return;
   if(cell.slot && cell.slot !== bldId){
@@ -3168,7 +3169,8 @@ function startBuild(idx, bldId){
     openDepositFor(cost);
     return;
   }
-  payRes(cost);
+  if(!(await resSpend('build', cost))) return;   // R4.3b: el servidor cobra ANTES de empezar la obra
+  if(state.buildQueues[qIdx] || isPlotBusy(idx)){ resRefund(cost); toast('⏳ Esa obra ya estaba ocupada: recursos devueltos'); renderHUD(); return; }   // algo cambió durante la espera
   if(bldId === 'warhall') state.combatBooks = Math.max(0, (state.combatBooks||0) - getSpecialItemCost('warhall', targetLv));
   if(bldId === 'treasury') state.vaultSeals = Math.max(0, (state.vaultSeals||0) - getSpecialItemCost('treasury', targetLv));
   const dur = getBuildDuration(bldId, targetLv);
@@ -3337,8 +3339,8 @@ async function instantBuildOrUpgrade(idx, bldId){
     toast(`💎 Necesitas ${gemCost} diamantes para completar ahora`);
     return;
   }
-  if(!(await walletSpend(gemCost, 'speedup'))) return;
-  payRes(cost);
+  if(!(await resSpend('instant_build', cost))) return;   // R4.3b: primero los recursos (servidor)…
+  if(!(await walletSpend(gemCost, 'speedup'))){ resRefund(cost); renderHUD(); return; }   // …y si los 💎 fallan se devuelven
   if(bldId === 'warhall') state.combatBooks = Math.max(0, (state.combatBooks||0) - getSpecialItemCost('warhall', targetLv));
   if(bldId === 'treasury') state.vaultSeals = Math.max(0, (state.vaultSeals||0) - getSpecialItemCost('treasury', targetLv));
   state.mapView = 'castle';
@@ -3363,7 +3365,7 @@ function withdrawFromDeposit(resId, amt){
     return;
   }
   state.depositPool[resId] = avail - take;
-  state.res[resId] = (state.res[resId] || 0) + take;
+  resEarn({[resId]: take}, 'gather');   // R4.3b: el servidor valida el botín recolectado
   saveState();
   renderHUD();
   const rInfo = RES.find(r => r.id === resId);
@@ -3473,13 +3475,14 @@ async function startTrain(troopId, qty){
     openDepositFor(cost);
     return;
   }
-  payRes(cost);
+  if(!(await resSpend('train', cost))) return;   // R4.3b: el servidor cobra los recursos ANTES de encolar
+  if(state.trainQueues[cat]){ resRefund(cost); toast('⏳ Ya se están entrenando tropas de ese tipo: recursos devueltos'); renderHUD(); return; }   // algo cambió durante la espera
   const dur = getTrainDuration(t, qty);
   // R4.2b: con sesión, el servidor acepta o rechaza el lote y pone la hora. Si lo rechaza, se devuelven los recursos.
   if(typeof troopsServerMode === 'function' && troopsServerMode()){
     const r = await troopsStart(troopId, qty, dur);
     if(!r){
-      RES.forEach(x => { if(cost[x.id]) state.res[x.id] = (state.res[x.id] || 0) + cost[x.id]; });
+      resRefund(cost);   // R4.3b: devolución validada por el servidor
       saveState(); renderHUD();
       return;
     }
@@ -3589,7 +3592,8 @@ async function buyGemPack(kind){
   if(kind === 'res'){
     if((state.gems || 0) < 25){ toast('💎 Necesitas 25 diamantes'); return; }
     if(!(await walletSpend(25, 'gem_pack'))) return;
-    RES.forEach(r => { state.res[r.id] = Math.min(cap, (state.res[r.id] || 0) + 250); });
+    const gain = {}; RES.forEach(r => { const cur = state.res[r.id] || 0; gain[r.id] = Math.max(0, Math.min(cap, cur + 250) - cur); });
+    resEarn(gain, 'gem_pack');   // R4.3b: el servidor valida el paquete
     toast('📦 +250 de cada recurso');
   }else if(kind === 'troops'){
     if((state.gems || 0) < 35){ toast('💎 Necesitas 35 diamantes'); return; }
@@ -3607,7 +3611,11 @@ async function buyGemPack(kind){
   renderHUD();
 }
 
-function adminAddRes(){ if(!adminAllowed()) return;
+async function adminAddRes(){ if(!adminAllowed()) return;
+  if(typeof resServerMode === 'function' && resServerMode()){   // R4.3b: lo concede el SERVIDOR (solo app_admins)
+    if(await resAdminGrant(1000000)) toast('💎 +1M de cada recurso');
+    return;
+  }
   RES.forEach(r => { state.res[r.id] = (state.res[r.id] || 0) + 1000000; });   // puede superar el tope del almacén
   saveState(); renderHUD(); toast('💎 +1M de cada recurso');
 }
@@ -3829,9 +3837,10 @@ async function doResearchNode(nodeId, instant = false){
       toast(`💎 Necesitas ${gemCost} diamantes`);
       return;
     }
-    if(!(await walletSpend(gemCost, 'speedup'))) return;
   }
-  payRes(cost);
+  if(!(await resSpend('research', cost))) return;   // R4.3b: primero los recursos (servidor)
+  if(state.research){ resRefund(cost); toast('⏳ Ya hay una investigación en curso: recursos devueltos'); renderHUD(); return; }   // algo cambió durante la espera
+  if(instant && !(await walletSpend(gemCost, 'speedup'))){ resRefund(cost); renderHUD(); return; }   // si los 💎 fallan se devuelven los recursos
   state.research = {nodeId, nextLv, rem:dur, total:dur};
   if(instant) finishResearch();
   else toast(`🔬 Investigando ${node.name} Nv.${nextLv} · ${fmtTime(dur)}`);
@@ -4585,9 +4594,11 @@ function checkPvpEnd(){
     pvp.active = false;
     pvp.won = true;
     const cap = getMaxCap();
+    const lootGain = {};
     RES.forEach(r => {
-      if(pvp.reward[r.id]) state.res[r.id] = Math.min(cap, (state.res[r.id] || 0) + pvp.reward[r.id]);
+      if(pvp.reward[r.id]){ const cur = state.res[r.id] || 0; lootGain[r.id] = Math.max(0, Math.min(cap, cur + pvp.reward[r.id]) - cur); }
     });
+    resEarn(lootGain, 'battle_loot');   // R4.3b: el servidor valida el botín
     walletEarn(pvp.reward.gems || 10, 'pvp_raid');
     recoverPvpLosses(pvp);
     saveState();
@@ -4926,6 +4937,8 @@ function sanitizeLeaderFor(st){
     (q.op === 'loss' && typeof q.kind === 'string' && Number(q.frac) > 0) ||
     (q.op === 'pvp' && q.lost && typeof q.lost === 'object') ||
     (!q.op && q.returned && typeof q.returned === 'object'))).slice(-60);   // R4.2d: vueltas (unlock), bajas (loss) y combates PvP (pvp)
+  if(!Array.isArray(st.resOutbox)) st.resOutbox = [];   // R4.3b: ganancias de recursos pendientes de confirmar
+  st.resOutbox = st.resOutbox.filter(q => q && typeof q.ref === 'string' && typeof q.reason === 'string' && q.amounts && typeof q.amounts === 'object').slice(-60);
   st.syncQueue = st.syncQueue.slice(-60);
   return st;
 }

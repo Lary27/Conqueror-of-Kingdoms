@@ -5111,6 +5111,8 @@ toast = function(msg){
 <script src="map.js"></script>
 <!-- GUÍA · auth.js: pantalla de acceso, cuenta y servidores con Supabase. Debe cargar después de supabase-js y antes del boot. -->
 <script src="auth.js"></script>
+<!-- GUÍA · splash.js (R6.1): pantalla inicial con video de fondo, barra de carga y botones Google/Correo/Invitado. Va justo después de auth.js (usa window.COKAuth.client). Video: fondo.mp4 en esta misma carpeta. Si se quita este script, el acceso sencillo de auth.js sigue funcionando. -->
+<script src="splash.js"></script>
 <!-- GUÍA · alliance.js: Alianzas/Gremios (invitación, crear/unirse, recompensa 500 💎, hoja Alianza con pestañas, Supabase RPC). Va después de auth.js y antes del boot. Imagen de héroes: ver ALLIANCE_HERO_IMG al inicio de alliance.js. -->
 <script src="alliance.js"></script>
 <!-- GUÍA · sync.js: sincroniza Líder/Prisión y el Chat de Ataques con Supabase (tablas leader_events, player_leaders, attack_feed). Después de alliance.js y antes del boot. -->
@@ -5119,6 +5121,8 @@ toast = function(msg){
 <script src="wallet.js"></script>
 <!-- GUÍA · troops.js (R4.2b): entrenamiento de tropas validado por Supabase (troops_get/troops_train_start/troops_train_claim/troops_train_skip). Después de wallet.js y antes de realm.js. game.js lo usa en startTrain, finishTrain y skipTrain. -->
 <script src="troops.js"></script>
+<!-- GUÍA · resources.js (R4.3b): recursos validados por Supabase (res_get/res_spend/res_earn/res_admin_grant). Después de troops.js y antes de realm.js. game.js y alliance.js lo usan para cobrar y pagar. -->
+<script src="resources.js"></script>
 <script src="realm.js"></script>
 <script src="admin.js"></script>
 <script>
@@ -5145,9 +5149,10 @@ function advanceSimulation(dt, combatDt = dt){
   const cap = getMaxCap();
   const rates = getProdRates();
   const qs = ensureQuestStats();
+  const skipProd = (typeof resSkipLocalProd === 'function') && resSkipLocalProd(dt);   // R4.3b: tras estar fuera, el servidor ya acumuló la producción
   RES.forEach(r => {
     const cur = state.res[r.id] || 0;
-    if(cur < cap){
+    if(!skipProd && cur < cap){
       const next = Math.min(cap, cur + rates[r.id] * dt);
       state.res[r.id] = next;
       qs.dayCol[r.id] = (qs.dayCol[r.id] || 0) + (next - cur);
@@ -5194,6 +5199,7 @@ function advanceSimulation(dt, combatDt = dt){
     await window.COKAuth.ready;
     if (typeof walletInit === 'function') await walletInit();   // R4.1: saldo oficial de 💎 desde el servidor
     if (typeof troopsInit === 'function') await troopsInit();   // R4.2b: cola de entrenamiento oficial desde el servidor (va después de walletInit)
+    if (typeof resInit === 'function') await resInit();   // R4.3b: saldo oficial de recursos desde el servidor (va después de troopsInit)
     if (typeof realmOnlineInit === 'function') await realmOnlineInit();   // R1: casilla del reino + escudo de novato (servidor)
   } catch (error) {
     console.error('COK auth boot:', error);
@@ -5204,7 +5210,7 @@ function advanceSimulation(dt, combatDt = dt){
   applyUiTexts();   // pinta los textos de UI_TEXT (Sección 3) en el HTML (Sección 2)
   const now = Date.now();
   const elapsed = Math.min(86400 * 7, Math.max(0, (now - (state.lastTick || now)) / 1000));
-  const resBefore = {...state.res};
+  const resBefore = (typeof resBootBefore !== 'undefined' && resBootBefore) ? {...resBootBefore} : {...state.res};   // R4.3b: saldo de antes de copiar el del servidor
   const buildsBefore = state.buildQueues.filter(Boolean).length;
   const troopsBefore = getTotalTroops();
   if(elapsed > 0) advanceSimulation(elapsed, 0);

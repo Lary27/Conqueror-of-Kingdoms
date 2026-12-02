@@ -422,9 +422,9 @@ function allianceTabAportes(D){
 async function allianceDonate(resId, amount){
   if(!RES.some(r => r.id === resId)) return;
   if((state.res[resId] || 0) < amount){ toast('⚠️ No tienes suficientes recursos'); return; }
+  if(!(await resSpend('alliance_donate', {[resId]: amount}))) return;   // R4.3b: el servidor cobra primero…
   const x = await allianceCall('guild_contribute', {p_guild: state.guild.id, p_amount: amount});
-  if(!x.ok) return allianceFail(x);
-  state.res[resId] = Math.max(0, (state.res[resId] || 0) - amount);   // se descuenta solo si Supabase aceptó el aporte
+  if(!x.ok){ resRefund({[resId]: amount}); renderHUD(); return allianceFail(x); }   // …y si la alianza no lo acepta, se devuelve
   saveState(); renderHUD(); toast(`💰 +${allianceFmt(amount)} al fondo`); allianceLoad();
 }
 
