@@ -4,9 +4,10 @@
 > No refleja ni modifica el estado de los bloques técnicos R1–R6.
 
 ## Resumen
-- **Último subbloque completado:** V12 — Tutorial de la Princesa Jess
-- **Siguiente pendiente:** V13 — Notificaciones, cofres e indicadores
-- Subbloques: V1 [x] · V2 [x] · V3 [x] · V4 [x] · V5 [x] · V6 [x] · V7 [x] · V8 [x] · V9 [x] · V10 [x] · V11 [x] · V12 [x] · V13 [ ] · V14 [ ] · V15 [ ] · V16 [ ]
+- **Último subbloque completado:** V14 — Adaptación a Android vertical
+- **Siguiente pendiente:** V15 — Integración entre módulos
+- Marcas confirmadas por: Claude (V12, V13 y V14, dic 2026). La lista de control espejo está en `CLAUDE.md`; al terminar un subbloque marcar ambas.
+- Subbloques: V1 [x] · V2 [x] · V3 [x] · V4 [x] · V5 [x] · V6 [x] · V7 [x] · V8 [x] · V9 [x] · V10 [x] · V11 [x] · V12 [x] · V13 [x] · V14 [x] · V15 [ ] · V16 [ ]
 
 ## Cambio extra pedido por el dueño (antes de V2): VIP «Próximamente»
 - Autorizado expresamente por el dueño; excepción a la regla 7 (no inventar elementos).
@@ -23,6 +24,32 @@
 - **LÍMITES (importantes):** (1) El chat Mundial/Gremio es SIMULADO en local (NPC de game.js): no hay chat multijugador real en Supabase; solo el feed de ataques está sincronizado (`sync.js`). Un chat en vivo entre jugadores necesita un bloque técnico nuevo con SQL (tabla + Realtime + RPC); no se hizo porque este plan visual no toca Supabase. (2) El TAG solo aparece en mensajes que traen `tag` (los tuyos con gremio); los NPC no lo tienen. (3) La franja queda sobre la barra guía y el HUD inferior comparte el fondo; la barra guía queda justo debajo del chat.
 - **Pruebas:** `node --check` OK; llaves CSS 962/962; sin IDs duplicados; prueba Node con DOM simulado de la franja (formato Mundial/Gremio, badge, brillo al llegar ataque, apagado al abrir chat): OK.
 - **No probado:** aspecto real en Android, legibilidad del texto sobre zonas claras del mapa, rendimiento de la animación, ni choque del chat con teclado virtual (la franja no tiene entrada de texto).
+
+## V14 — detalle (adaptación a Android vertical)
+- **Archivos modificados:** `index.html` únicamente (meta viewport + CSS nuevo «1.21 · ADAPTACIÓN A ANDROID VERTICAL»; 1 línea modificada, 41 añadidas, 0 borradas). Resto idéntico a V13. Sin SQL ni Supabase.
+- **Cabecera en 320 px (límite conocido desde V3):** con 5 botones a la derecha, el perfil (nombre, nivel, poder) quedaba recortado. En ≤339 px la cabecera pasa a 2 filas (perfil arriba, energía/💎/🔊/❔/Tienda abajo, a la derecha). Entre 340 y 412 px sigue en una fila. `hudMeasure()` (V13) recalcula el hueco bajo el mapa solo.
+- **Teclado virtual:** `<meta viewport … interactive-widget=resizes-content>`: al abrir el teclado el área de la página se reduce (las hojas y formularios en `dvh` quedan sobre el teclado en vez de quedar tapados).
+- **Textos pequeños:** los textos de interfaz de 7,5–9 px pasan a 10 px (10,5 los de 9,5): `.q-top`, `.chip .rate/.capline`, `.tag`, `.hcard .h-role/.h-st`, insignias de pestañas, ranuras de escuadra, barras de cola, nombres/efectos del combate, `.b-name`, chips de campaña. NO se tocó el texto dentro del mapa (`.slot-name`, `.rm-*`), porque escala con el zoom.
+- **Botones táctiles:** `.btn` mín. 40 px, `.btn.sm` 36 px; energía, 💎, Tienda, 🔊 y ❔ de la cabecera mín. 32 px con zona táctil ampliada 4 px.
+- **Pantallas bajas:** ≤640 px de alto: chat 42 px, cabecera algo más baja, cola y texto del tutorial con menos alto máximo; ≤520 px: se oculta la franja de chat (se sigue abriendo desde el riel/hoja).
+- **Áreas seguras:** cabecera y fila de servidor respetan `safe-area-inset-left/right`.
+- **Extra:** `overscroll-behavior-y:none` en `html,body` (evita que «tirar hacia abajo» recargue la página en Chrome/Android).
+- **Pruebas ejecutadas:** `node --check` OK en los scripts con código de `index.html`; llaves CSS balanceadas (verificado tras quitar una regla duplicada); comentarios 80/80; sin IDs duplicados nuevos. No hay JS nuevo.
+- **No probado:** NO hay navegador aquí: ningún ancho real (320/360/390/412) ni alto real se vio en pantalla; el teclado virtual con el chat; la cabecera a 2 filas; que `interactive-widget` lo respete tu Chrome (Chrome 108+; si no, el teclado se comporta como antes).
+- **Límites:** (1) 3 textos con `font-size` en línea dentro de JS (p. ej. «¡NUEVO HÉROE!» 9 px y botones de orden de escuadra) siguen pequeños: tocarlos exige editar `game.js`/JS. (2) Orientación horizontal no se trabajó (el plan es vertical). (3) Con la cabecera en 2 filas el mapa pierde ~34 px de alto en 320 px.
+- **Si algo se ve raro:** quitar el bloque «1.21» y volver el meta viewport a su valor anterior devuelve V13.
+
+## V13 — detalle (notificaciones, cofres e indicadores)
+- **Archivos modificados:** `index.html` únicamente (CSS nuevo «1.20 · AVISOS, TOAST E INSIGNIAS» + función `hudMeasure()` llamada al final de `updateNav` y en `resize`). Resto idéntico a V12. Sin SQL ni Supabase.
+- **Avisos centrales (existentes, no se creó ninguno):** `#shieldChip` (escudo de novato, realm.js), `#noLeaderChip` (sin líder, map.js) y `#kingBanner` (aviso del Rey). Antes iban a posiciones fijas arriba (62/92 px) y podían taparse con la cola de obras, el riel lateral y la barra de recursos. Ahora forman una PILA abajo-centro, justo encima de los botones Ciudad⇄Reino y zoom: escudo en la fila 1, «sin líder» encima y el aviso del Rey sobre ambos; si falta alguno, los demás bajan (selectores `:has`). Texto con «…» y ancho máximo de pantalla.
+- **`--stage-gap`:** `hudMeasure()` mide el hueco entre el borde inferior del mapa (`.stage`) y el de la pantalla y lo guarda en esa variable CSS para que los avisos `position:fixed` queden pegados al mapa. Solo lee tamaños; no toca el estado.
+- **Con tutorial activo** (`body.tut-lock`) los tres avisos se ocultan para no chocar con el diálogo de la Princesa; reaparecen al terminar (no se borran ni se desactivan).
+- **Toast:** z-index 85 (antes 75, quedaba DETRÁS del tutorial), marco dorado, sube por encima de la pila de avisos y de la franja de chat; ancho máximo de pantalla.
+- **Insignias numéricas** (`.dot`, `#alDot`/`.al-dot`, `.cs-badge`): mismo aspecto (rojo, borde blanco, 16 px, cifras tabulares), `pointer-events:none` (ya no roban toques al botón), y en la barra inferior quedan dentro de la esquina del botón. La lógica de mostrar/ocultar no cambió (`.show` / `remove()`).
+- **Cofres y temporizadores:** NO se tocó nada porque en el HUD no existen. El único «Cofre» del juego es el Cofre del Soberano (pantalla del Trono), sin icono ni temporizador en el HUD. El cofre con cuenta atrás de la imagen de referencia no se creó (regla 7). Si lo quieres, necesita autorización expresa y definir qué recompensa/tiempo tiene.
+- **Pruebas ejecutadas:** `node --check` OK en los scripts con código de `index.html`; llaves CSS 1034/1034; comentarios 74/74; sin IDs duplicados nuevos; diff contra V12: 30 líneas añadidas, 0 borradas.
+- **No probado:** aspecto real en Android (sin navegador aquí), que los selectores `:has` funcionen en el navegador del dueño (Chrome/Android 105+; si no, los avisos se superponen entre sí pero siguen visibles), la altura real de `--hud-notice-base` con el botón Ciudad⇄Reino en 320 px, ni el toast sobre ventanas abiertas.
+- **Si algo se ve raro:** borrar el bloque «1.20» y la llamada `hudMeasure();` devuelve el comportamiento de V12.
 
 ## V12 — detalle (tutorial de la Princesa Jess)
 - **Archivos modificados:** `index.html` únicamente (CSS nuevo «1.19 · TUTORIAL DE LA PRINCESA JESS»; función nueva `tutToggleFold()` con la variable `tutFolded`; 2 retoques en `renderTutorial`). Resto idéntico a V11. Sin SQL ni Supabase.

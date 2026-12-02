@@ -4,7 +4,7 @@
 <!-- ═══ GUÍA GENERAL ═══ index.html (HTML+CSS+catálogos+render+controles+boot) ⇄ game.js (estado y reglas) ⇄ map.js (mapa) ⇄ auth.js (Supabase: cuentas/servidores).
      Cada sección lleva QUÉ ES / EDITAR / REEMPLAZAR / MOVER / NO TOCAR. Busca "SECCIÓN n" para saltar. -->
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0d1522">
 <meta name="description" content="Construye, investiga y defiende tu reino en este prototipo estratégico.">
 <title>Conqueror of Kingdoms</title>
@@ -1673,6 +1673,65 @@ body.tut-lock .chat-strip{display:none!important}
 .tut-hint .tut-skip{min-height:28px}
 @media (max-width:359px){:root{--tut-ph:50px}.tut-guide{font-size:30px}.tut-text{font-size:12px}}
 @media (min-width:760px){.tut-dialog{left:12px}}
+
+/* ───────── 1.20 · AVISOS, TOAST E INSIGNIAS (V13 del rediseño de HUD) ─────────
+   QUÉ ES:        Ordena los avisos centrales que ya existen (#shieldChip escudo de novato, #noLeaderChip sin líder, #kingBanner aviso del Rey) en una pila ABAJO-CENTRO del mapa, justo encima de los botones Ciudad⇄Reino y de zoom, para que no se superpongan con la cola de obras, el riel lateral ni la barra de recursos. Sube el toast por encima del tutorial y unifica las insignias numéricas.
+   EDITAR:        --hud-notice-base (altura de la pila), --hud-notice-gap (separación entre avisos) y los colores aquí.
+   REEMPLAZAR:    Nada: no se creó ningún aviso, cofre ni contador nuevo. Los cofres/temporizadores de la imagen de referencia NO existen en el juego y no se inventaron.
+   NO TOCAR:      --stage-gap lo calcula hudMeasure() (JS) con el hueco real bajo el mapa; sin JS vale 0 y la pila queda sobre el dock igualmente. */
+:root{--stage-gap:0px;--hud-notice-base:calc(var(--chat-h) + 58px);--hud-notice-gap:30px}
+#shieldChip,#noLeaderChip{top:auto!important;bottom:calc(var(--stage-gap) + var(--hud-notice-base))!important;max-width:calc(100vw - 24px);box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3;font-size:11.5px!important;box-shadow:0 3px 10px rgba(0,0,0,.5)}
+body:has(#shieldChip) #noLeaderChip{bottom:calc(var(--stage-gap) + var(--hud-notice-base) + var(--hud-notice-gap))!important}
+#kingBanner{top:auto;bottom:calc(var(--chat-h) + 58px);max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;font-size:12px}
+body:has(#shieldChip) #kingBanner,body:has(#noLeaderChip) #kingBanner{bottom:calc(var(--chat-h) + 58px + var(--hud-notice-gap))}
+body:has(#shieldChip):has(#noLeaderChip) #kingBanner{bottom:calc(var(--chat-h) + 58px + var(--hud-notice-gap) * 2)}
+body.tut-lock #shieldChip,body.tut-lock #noLeaderChip,body.tut-lock #kingBanner{display:none!important}
+#toast{z-index:85;bottom:calc(var(--stage-gap) + var(--chat-h) + 150px + env(safe-area-inset-bottom));max-width:calc(100vw - 24px);border:1px solid var(--ui-line);background:var(--ui-grad-panel);color:var(--ui-text);box-shadow:var(--ui-shadow-2)}
+.dot,.al-dot,.cs-badge{pointer-events:none;box-sizing:border-box;min-width:16px;height:16px;padding:0 4px;font-size:10px;line-height:14px;font-weight:900;font-variant-numeric:tabular-nums;border:1px solid #fff;background:#e23b3b;color:#fff;white-space:nowrap}
+.dot.show,.al-dot{display:flex!important;align-items:center;justify-content:center}
+.dot:not(.show){display:none!important}
+.nav button .dot,.nav button .al-dot{top:2px;right:4px}
+@media (max-width:359px){:root{--hud-notice-gap:28px}#shieldChip,#noLeaderChip{font-size:11px!important}}
+
+/* ───────── 1.21 · ADAPTACIÓN A ANDROID VERTICAL (V14 del rediseño de HUD) ─────────
+   QUÉ ES:        Ajustes de adaptación para teléfonos Android en vertical: cabecera que no recorta el perfil en 320 px, textos de interfaz de al menos 10 px, botones con zona táctil mínima, pantallas bajas (≤640 px de alto), áreas seguras laterales y teclado virtual (meta viewport interactive-widget=resizes-content).
+   EDITAR:        Los breakpoints (339 px, 359 px, 640 px de alto) y los mínimos de tamaño aquí.
+   REEMPLAZAR:    Nada: solo añade reglas; no cambia mecánicas, datos, ids ni funciones.
+   NO TOCAR:      El texto dentro del mapa (.slot-name, .rm-*): escala con el zoom del mapa y no se agranda aquí. */
+html,body{overscroll-behavior-y:none}   /* evita que «tirar hacia abajo» recargue el juego en Chrome/Android */
+.top-bar{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+.srv-bar{padding-left:max(var(--ui-sp-3,8px),env(safe-area-inset-left));padding-right:max(var(--ui-sp-3,8px),env(safe-area-inset-right))}
+.top-bar .top-right{flex:none}
+.top-bar .pf-hud{flex:1 1 0}
+#audioToggleBtn,#tutorialHelpBtn{position:relative;min-width:32px;min-height:32px;display:inline-flex;align-items:center;justify-content:center}
+.top-bar .en-chip,.top-bar .gem-pill,.top-bar .shop-btn{min-height:32px;display:inline-flex;align-items:center;justify-content:center}
+#audioToggleBtn::after,#tutorialHelpBtn::after,#openShopBtn::after,#energyChip::after{content:"";position:absolute;inset:-4px}
+#openShopBtn,#energyChip{position:relative}
+/* Textos de interfaz demasiado pequeños (9 px o menos) → mínimo 10 px */
+.q-top,.chip .capline,.tag,.hcard .h-role,.hcard .h-st,.col-tab-btn .col-badge,.sq-slot .slot-num,.sq-slot .slot-lv,.qd-bar b,.au-name,.au-fx,.b-name{font-size:10px}
+.chip .rate,.cp-chip small,.cp-nm,.cp-pn,.tree-tier-row.four .hex-lbl{font-size:10.5px}
+/* Zona táctil de botones de juego */
+.btn{min-height:40px}
+.btn.sm{min-height:36px}
+/* Teléfonos muy estrechos (≤339 px): la cabecera pasa a 2 filas para no recortar nombre, nivel y poder */
+@media (max-width:339px){
+  .top-bar{flex-wrap:wrap;row-gap:4px}
+  .top-bar .pf-hud{flex:1 1 0;min-width:0}
+  .top-bar .top-right{flex:1 0 100%;justify-content:flex-end;flex-wrap:nowrap}
+  .pf-hud .pf-name-top{max-width:clamp(60px,calc(100vw - 150px),150px)}
+}
+/* Pantallas bajas (≤640 px de alto): más espacio para el mapa */
+@media (max-height:640px){
+  :root{--chat-h:42px}
+  .top-bar{padding-top:4px;padding-bottom:4px}
+  .queues-panel{max-height:calc(100dvh - 300px)}
+  .tut-text{max-height:min(22dvh,130px)}
+  .res-grid{gap:3px}
+}
+@media (max-height:520px){
+  .chat-strip{display:none}
+  .tut-text{max-height:min(18dvh,100px)}
+}
 </style>
 
 </head>
@@ -3065,7 +3124,18 @@ function updateNav(){
   // V11: destino activo (solo marca visual; no cambia la navegación)
   const act = {navAdventure: !!(adventureUI.open || campaignUI.open), navHeroes: sheetMode === 'heroes', navBags: sheetMode === 'deposit', navAlliance: sheetMode === 'alliance'};
   Object.keys(act).forEach(id => { const e = document.getElementById(id); if(e) e.classList.toggle('active', act[id]); });
+  hudMeasure();
 }
+/* ┌─ V13 · MEDIDA DEL HUECO BAJO EL MAPA ───────────────────────────────────────┐
+   │ QUÉ ES:   Guarda en --stage-gap los px entre el borde inferior del mapa (.stage) y el de la pantalla (dock/navegación), para apilar los avisos fijos justo sobre el mapa. Solo lectura de tamaños; no toca el estado. │
+   │ NO TOCAR: se llama desde updateNav (cada segundo) y al girar/redimensionar. │
+   └─────────────────────────────────────────────────────────────────────────────┘ */
+function hudMeasure(){
+  const st = document.querySelector('.stage'); if(!st) return;
+  const gap = Math.max(0, Math.round(window.innerHeight - st.getBoundingClientRect().bottom));
+  if(hudMeasure._g !== gap){ hudMeasure._g = gap; document.documentElement.style.setProperty('--stage-gap', gap + 'px'); }
+}
+window.addEventListener('resize', () => { try{ hudMeasure(); }catch(e){} });
 function tutFocus(){
   const i = tutTargetIdx();
   if(i < 0) return;
