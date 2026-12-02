@@ -48,6 +48,17 @@ button{font:inherit;color:inherit;cursor:pointer}
 .en-chip{background:rgba(250,204,21,.14);border:1px solid rgba(250,204,21,.5);color:#facc15;padding:4px 9px;border-radius:99px;font-size:12px;font-weight:800;display:flex;align-items:center;gap:4px}
 .en-chip b{color:#fff}
 .en-bar{height:6px;background:rgba(255,255,255,.12);border-radius:99px;overflow:hidden;margin:4px 0}
+.pr-wrap{display:grid;gap:8px}
+.pr-cage{position:relative;border-radius:14px;border:2px solid #64748b;background:linear-gradient(180deg,#1e293b,#0f172a);padding:10px;overflow:hidden;min-height:150px}
+.pr-cage .pr-bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.35}
+.pr-cage .pr-bars{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(90deg,transparent 0 22px,rgba(148,163,184,.55) 22px 26px);border-top:6px solid #94a3b8;border-bottom:6px solid #94a3b8}
+.pr-cage .pr-in{position:relative;z-index:2;display:flex;gap:10px;align-items:center}
+.pr-face{width:64px;height:64px;border-radius:14px;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-size:36px;flex:0 0 64px;overflow:hidden}
+.pr-face img{width:100%;height:100%;object-fit:cover}
+.pr-cage.empty{opacity:.7;min-height:96px}
+.pr-cage.empty .pr-in{justify-content:center;color:var(--mute);font-weight:800}
+.pr-tag{display:inline-block;font-size:10px;font-weight:900;padding:2px 7px;border-radius:99px;background:rgba(255,255,255,.14)}
+.pr-tag.red{background:#7f1d1d}.pr-tag.green{background:#14532d}.pr-tag.gold{background:#854d0e}
 .en-bar span{display:block;height:100%;background:linear-gradient(90deg,#facc15,#f59e0b)}
 .shop-btn{background:linear-gradient(180deg,#f7be42,#d68914);border:1px solid #ffe399;color:#241400;padding:4px 9px;border-radius:10px;font-size:12px;font-weight:900;box-shadow:0 2px 0 #7b4a00}
 
@@ -1112,6 +1123,15 @@ body.admin-on #adminHudBtn{display:flex}
 .rm-march{position:absolute;inset:0;pointer-events:none}
 .rm-line{position:absolute;height:0;border-top:2px dashed rgba(255,255,255,.55);transform-origin:0 0}
 .rm-unit{position:absolute;transform:translate(-50%,-50%);font-size:16px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.7));white-space:nowrap}
+.rm-lead .rm-line{border-top-color:#fb7185;border-top-style:solid}
+.rm-lead.release .rm-line{border-top-color:#4ade80}
+.rm-lead.capture .rm-unit{animation:lfDrag .8s ease-in-out infinite alternate}
+.rm-lead.release .rm-unit{animation:lfFly .6s ease-in-out infinite alternate}
+.rm-lead .lf-a{display:inline-block}.rm-lead .lf-b{display:inline-block;margin-left:-3px}
+@keyframes lfDrag{from{transform:translate(-50%,-50%) rotate(-6deg)}to{transform:translate(-50%,-54%) rotate(6deg)}}
+@keyframes lfFly{from{transform:translate(-50%,-50%) scale(1)}to{transform:translate(-50%,-62%) scale(1.15)}}
+.rm-my-castle.rm-burned{filter:saturate(.5) drop-shadow(0 0 6px #f97316)}
+#noLeaderChip{position:fixed;left:50%;transform:translateX(-50%);top:92px;z-index:30;background:rgba(127,29,29,.92);border:1px solid #f97316;color:#fff;font-weight:900;font-size:12px;padding:4px 11px;border-radius:99px}
 .rm-unit small{display:block;font-size:8px;font-weight:900;color:#fff;background:rgba(0,0,0,.65);border-radius:5px;padding:0 3px;margin-top:1px}
 .rm-gather{position:absolute;transform:translate(-50%,-135%);background:rgba(10,20,35,.88);border:1px solid rgba(255,255,255,.45);border-radius:7px;padding:1px 5px;font-size:9px;font-weight:900;color:#fff;text-align:center;white-space:nowrap;line-height:1.15}
 .rm-gather small{font-size:7.5px;font-weight:700;color:#9fe3a4}
@@ -1561,6 +1581,7 @@ const CONFIG = {
   heroUnlockFrags: 5,                  // fragmentos para desbloquear un héroe que aún no tienes
   initialHeroes: ['violet', 'thane', 'nakroth', 'aya', 'veera'],
   maxCastleLv: 25,
+  prisonCastle: 12,                    // Prisión (única, sin mejoras): Castillo Nv. 12
   forgeCastle: 6,                      // Forja de Almas (única, sin mejoras): Castillo Nv. 6
   researchCastle: 5,                   // Centro de Investigación
   wallCastle: 6,                       // Muralla: se desbloquea con Castillo Nv. 6 y se construye ya en Nv. 6
@@ -1744,6 +1765,7 @@ const BUILDINGS_DATA = {
   barracks_siege: {name:'Taller de {t:siege}',  ico:'🧱', tile:'#7c5332', cat:'forces',    troopType:'siege',     prod:null, baseProd:0, baseCap:80, cost:{food:65,wood:75,stone:55,gold:25}, desc:'Entrena {t:siege}. Se desbloquea en {b:castle} Nv. 8; hasta 5 según el nivel del {b:castle}.'},
   warhall:        {name:'Salón de Combate',   ico:'🎖️', tile:'#8b2635', cat:'forces',    prod:null,    baseProd:0, baseCap:120,  cost:{food:180,wood:180,stone:160,gold:140}, desc:'Asigna hasta 4 filas de ataque según su nivel y desbloquea las tropas T4. Mejora con Libros de guerra (solo se consiguen en la Tienda).'},
   soulforge:      {name:'Forja de Almas',     ico:'🔮', tile:'#6d28d9', cat:'forces',    prod:null,    baseProd:0, baseCap:0,    cost:{food:200,wood:220,stone:180,gold:150}, desc:'Edificio único ({b:castle} Nv. 6, sin mejoras). Desbloquea a los héroes y la invocación de fragmentos.'},
+  prison:         {name:'Prisión',            ico:'⛓️', tile:'#475569', cat:'forces',    prod:null,    baseProd:0, baseCap:0,    cost:{food:320,wood:320,stone:360,gold:260}, desc:'Retiene a los Líderes enemigos capturados (hasta 3 celdas). Se desbloquea con {b:castle} Nv. 12. Liberar o ejecutar; ejecutar exige {b:castle} Nv. 15.'},
   coliseum:       {name:'Coliseo',            ico:'🏟️', tile:'#b45309', cat:'forces',    prod:null,    baseProd:0, baseCap:0,    cost:{food:300,wood:300,stone:280,gold:220}, desc:'Se desbloquea con {b:castle} Nv. 10. Asigna 5 héroes y desafía a la liga de bots.'},
   wall:           {name:'Muralla',          ico:'🏯', tile:'#8a8f98', cat:'forces',    prod:null,    baseProd:0, baseCap:0,    cost:{food:90,wood:110,stone:160,gold:40}, desc:'Se desbloquea con {b:castle} Nv. 6 (y desbloquea el Mapa del Reino). Toca la {b:wall}: Detalles, Mejorar o Defensa para asignar héroes defensores (1 cupo en Nv.6; más cupos al subirla).'},
   treasury:       {name:'Tesorería Real',    ico:'🏦', tile:'#1f6e5c', cat:'resources', prod:null,    baseProd:0, baseCap:150,  cost:{food:120,wood:120,stone:140,gold:150}, desc:'Banco de diamantes ({b:castle} Nv. 8): invierte diamantes a 3, 7, 14 y 30 días. Mejora con Sellos de Bóveda.'}
@@ -1898,6 +1920,8 @@ const PLOTS = {
   plot_soulforge_1:             {slot:'soulforge',    r:5,   c:9,   need:CONFIG.forgeCastle},
 
   plot_coliseum_1:              {slot:'coliseum',     r:7,   c:11,  need:CONFIG.coliseumUnlockCastle},
+
+  plot_prison_1:                {slot:'prison',       r:9,   c:11,  need:CONFIG.prisonCastle},
 };
 const SLOT_LAYOUT = Object.keys(PLOTS).map(id => ({...PLOTS[id], plotId: id}));   // lista que usa makeInitialGrid()
 
@@ -3217,6 +3241,7 @@ function renderHUD(){
   else if(sheetMode === 'shop') renderShopSheet();
   else if(sheetMode === 'energy') renderEnergySheet();
   else if(sheetMode === 'alliance') allianceRender();
+  else if(sheetMode === 'prison') renderPrisonSheet();
   else if(sheetMode === 'realm_tile' && selectedPlot != null) renderRealmTileSheet(selectedPlot);
   else if(sheetMode === 'march') { /* el panel de marcha se refresca solo (no se redibuja para no perder el teclado) */ }
   else if(sheetMode === 'admin') renderAdminSheet();
@@ -3801,6 +3826,71 @@ function renderQueuesSheet(){
    │ 🔁 REEMPLAZAR: Cada función por otra que escriba en #sheet.
    │ ⛔ NO TOCAR:   Los nombres de las acciones (buyEnergyWithGems, useEnergyItem, useExpItem…): viven en game.js.
    └────────────────────────────────────────────────────────── */
+/* ┌─ GUÍA · PRISIÓN (interfaz)
+   │ QUÉ ES:       Hoja de la Prisión: mi Líder (libre / capturado / caído), celdas con jaula y Líder retenido, acciones.
+   │ ✏️ EDITAR:     Textos y orden de las tarjetas. Imágenes → PRISON_IMG (marca ★).
+   │ 🔁 REEMPLAZAR: renderPrisonSheet() por otra que escriba en #sheet.
+   │ ⛔ NO TOCAR:   Nombres de acciones (leaderRelease, leaderExecute, leaderRansom, buyLeaderRevive…): viven en game.js.
+   └────────────────────────────────────────────────────────── */
+/* ★ IMÁGENES de la Prisión (opcional). Rutas relativas de tu repo de GitHub, p. ej. 'img/prision-fondo.webp'.
+   Recomendado: imagen 2D ligera (WebP ≤ 60 KB) = fondo de celda + retrato del Líder. Un modelo 3D (.glb) solo si luego quieres rotarlo/animarlo:
+   se registra con registerVisual('leader', id, {model:'models/x.glb'}) sin tocar este archivo. */
+const PRISON_IMG = {cellBg:'', cage:''};   // ← ★ AQUÍ
+function prisonFaceHtml(kind, id, ico){
+  const v = (typeof getVisualDef === 'function' && id) ? getVisualDef(kind, id) : null;
+  return `<div class="pr-face">${v && v.sprite ? `<img src="${esc(v.sprite)}" alt="" loading="lazy" decoding="async">` : ico}</div>`;
+}
+function fmtClock(sec){ sec = Math.max(0, Math.floor(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); }
+function openPrisonScreen(){ closeSheet(); openSheet('prison'); }
+function myLeaderCardHtml(){
+  const L = ensureLeaderState(), h = leaderHeroDef();
+  if(!h) return `<div class="card"><b>👑 Tu Héroe Líder</b><div style="font-size:11.5px;color:var(--mute)">Aún no elegiste Líder. Si lo eliges, potencia sus especialidades; si lo capturan, las pierde.</div><button type="button" class="btn sm gold" onclick="openLeaderPicker()">Elegir Líder</button></div>`;
+  let st = '<span class="pr-tag green">Libre</span>', extra = '', btn = '';
+  if(L.status === 'captured' && L.cap){
+    const rem = Math.max(0, Math.ceil((L.cap.until - Date.now()) / 1000));
+    st = '<span class="pr-tag red">⛓️ Capturado</span>';
+    extra = `<div style="font-size:11.5px">${L.cap.phase === 'travel' ? '🚶 Llevado al castillo de' : '🔒 En la prisión de'} <b>${esc(L.cap.by)}</b>${L.cap.tag ? ' [' + esc(L.cap.tag) + ']' : ''}${L.cap.kingdom ? ' · Reino ' + esc(L.cap.kingdom) : ''}<br>Liberación automática en <b>${fmtClock(rem)}</b></div>`;
+    btn = `<button type="button" class="btn sm ${(state.gems || 0) >= PRISON_CFG.ransomGems ? 'gold' : 'dim'}" onclick="leaderRansom()">💎 Pagar rescate · ${PRISON_CFG.ransomGems}</button>`;
+  }else if(L.status === 'dead'){
+    st = '<span class="pr-tag red">☠️ Caído</span>';
+    extra = '<div style="font-size:11.5px">Inutilizado hasta que lo resucites (Tienda → Elixir de Resurrección).</div>';
+    btn = `<button type="button" class="btn sm ${(state.gems || 0) >= PRISON_CFG.reviveGems ? 'gold' : 'dim'}" onclick="buyLeaderRevive()">✨ Resucitar · ${PRISON_CFG.reviveGems} 💎</button>`;
+  }
+  return `<div class="card"><div style="display:flex;gap:10px;align-items:center">${prisonFaceHtml('leader', h.id, h.ico)}<div style="flex:1"><b>👑 ${esc(h.name)}</b> ${st}${extra || '<div style="font-size:11.5px;color:var(--mute)">Beneficios activos (×' + LEADER_CFG.specBoost + ' especialidades).</div>'}</div></div>${btn}${L.burned && L.status !== 'free' ? '<div class="prereq-box" style="margin-top:6px">🔥 Tu castillo muestra la marca «Sin Líder» hasta que lo recuperes.</div>' : ''}</div>`;
+}
+function prisonCageHtml(p){
+  const bg = PRISON_IMG.cellBg ? `<div class="pr-bg" style="background-image:url('${esc(PRISON_IMG.cellBg)}')"></div>` : '';
+  let phase, acts = '';
+  if(p.phase === 'travel') phase = `<span class="pr-tag gold">🚶 En camino a tu castillo · ${fmtClock((p.travelEnd - Date.now()) / 1000)}</span>`;
+  else if(p.phase === 'enter') phase = `<span class="pr-tag gold">⛓️ Entrando a la Prisión · ${fmtClock((p.enterEnd - Date.now()) / 1000)}</span>`;
+  else{
+    phase = `<span class="pr-tag red">🔒 Preso · libre en ${fmtClock(prisonerRemaining(p))}</span>`;
+    const can = prisonerCanExecute(p);
+    acts = `<div class="grid2" style="margin-top:8px;position:relative;z-index:3"><button type="button" class="btn sm" onclick="askLeaderRelease('${p.id}')">🕊️ Liberar</button><button type="button" class="btn sm ${can ? 'gem' : 'dim'}" onclick="${can ? `askLeaderExecute('${p.id}')` : `toast('🔒 Ejecutar requiere ${bldName('castle')} Nv. ${PRISON_CFG.execCastle}')`}">⚔️ Ejecutar${can ? '' : ' 🔒'}</button></div>`;
+  }
+  return `<div class="pr-cage">${bg}<div class="pr-bars"></div><div class="pr-in">${prisonFaceHtml('leader', p.npcId || p.id, p.ico)}<div style="flex:1;min-width:0"><b>${esc(p.name)}</b>${p.tag ? ' <small>[' + esc(p.tag) + ']</small>' : ''}<div style="font-size:11px;color:var(--mute)">Castillo Nv. ${p.castleLv} · Captor: tú</div>${phase}</div></div>${acts}</div>`;
+}
+function renderPrisonSheet(){
+  const ps = ensureLeaderState() && state.prisoners, cap = PRISON_CFG.maxPrisoners;
+  const cages = []; for(let i = 0; i < cap; i++) cages.push(ps[i] ? prisonCageHtml(ps[i]) : `<div class="pr-cage empty"><div class="pr-bars"></div><div class="pr-in">⛓️ Celda ${i + 1} · vacía</div></div>`);
+  const admin = document.body.classList.contains('admin-on');
+  $('#sheet').innerHTML = `<div class="sh-head"><div class="bigico" style="background:#475569">⛓️</div>
+      <div><h2>${bldName('prison')}</h2><p>${ps.length}/${cap} celdas · Ejecutar desde ${bldName('castle')} Nv. ${PRISON_CFG.execCastle}</p></div>
+      <button type="button" class="x" onclick="closeSheet()">✕</button></div>
+    ${myLeaderCardHtml()}
+    <div class="pr-wrap">${cages.join('')}</div>
+    <div class="info-box" style="margin-top:8px;font-size:11.5px">Si derrotas por completo las defensas de un castillo, su Líder es capturado y llevado hasta tu castillo y luego a esta Prisión. Puedes <b>liberarlo</b> o, con ${bldName('castle')} Nv. ${PRISON_CFG.execCastle}, <b>ejecutarlo</b> (queda inutilizado hasta que lo resuciten). Pasadas ${PRISON_CFG.holdSec / 3600} h se libera solo.</div>
+    ${admin ? `<div class="card"><b>🧪 Prueba (admin)</b><div class="grid2"><button type="button" class="btn sm" onclick="adminLeaderTest('enemy')">Capturar enemigo</button><button type="button" class="btn sm" onclick="adminLeaderTest('mine')">Capturar mi Líder</button></div><div class="grid2" style="margin-top:6px"><button type="button" class="btn sm dim" onclick="adminLeaderTest('kill')">Ejecutar mi Líder</button><button type="button" class="btn sm dim" onclick="adminRaid()">Asalto NPC ya</button></div></div>` : ''}`;
+}
+function leaderShopCardHtml(){
+  const L = ensureLeaderState(), dead = L.status === 'dead';
+  return `<div class="card"><b>✨ Elixir de Resurrección</b>
+    <div style="font-size:11.5px;color:var(--mute)">Resucita a tu Héroe Líder ejecutado. Compra directa: <b>no se apila</b> ni se guarda en el Depósito.</div>
+    <button type="button" class="btn sm ${dead && (state.gems || 0) >= PRISON_CFG.reviveGems ? 'gold' : 'dim'}" onclick="buyLeaderRevive()">${dead ? 'Resucitar a ' + esc(leaderHeroName()) : 'Tu Líder no está caído'} · ${PRISON_CFG.reviveGems} 💎</button></div>`;
+}
+function leaderDepositCardHtml(){
+  return `<div class="card"><b>✨ Elixir de Resurrección</b><div style="font-size:11.5px;color:var(--mute)">No se almacena aquí.</div><button type="button" class="btn sm dim" onclick="useReviveFromDeposit()">Usar</button></div>`;
+}
 function energyShopCardHtml(){
   const g = state.gems || 0;
   return `<div class="card"><b>⚡ Energía · recarga directa</b>
@@ -3853,6 +3943,7 @@ function renderShopSheet(){
     </div>
 
     ${energyShopCardHtml()}
+    ${leaderShopCardHtml()}
     <div class="card">
       <b>📕 Libros de guerra (Mejora Sala de Combate)</b>
       <div style="font-size:11.5px;color:var(--mute)">Mientras más diamantes gastes, más ahorras (1 = 15 💎 · 1,000 = 10,000 💎)</div>
@@ -3942,6 +4033,7 @@ function renderDepositSheet(){
       <button type="button" class="x" onclick="closeDeposit()">✕</button>
     </div>
     ${energyItemsCardHtml()}
+    ${leaderDepositCardHtml()}
     ${need ? (missing.length
       ? `<div class="prereq-box" style="margin-bottom:10px">Te falta: ${missing.map(r => `${r.ico} <b>${fmtNum(need[r.id] - (state.res[r.id] || 0))}</b>`).join(' · ')}</div>
          <button type="button" class="btn sm ${totalBags ? '' : 'dim'}" style="margin-bottom:10px" onclick="autoUseBags()">✨ Usar bolsas para lo que falta</button>`
@@ -5018,6 +5110,8 @@ toast = function(msg){
 <script src="auth.js"></script>
 <!-- GUÍA · alliance.js: Alianzas/Gremios (invitación, crear/unirse, recompensa 500 💎, hoja Alianza con pestañas, Supabase RPC). Va después de auth.js y antes del boot. Imagen de héroes: ver ALLIANCE_HERO_IMG al inicio de alliance.js. -->
 <script src="alliance.js"></script>
+<!-- GUÍA · sync.js: sincroniza Líder/Prisión y el Chat de Ataques con Supabase (tablas leader_events, player_leaders, attack_feed). Después de alliance.js y antes del boot. -->
+<script src="sync.js"></script>
 <script>
 
 /* ╔══════════════════════════════════════════════════════════════════════╗
@@ -5076,6 +5170,7 @@ function advanceSimulation(dt, combatDt = dt){
   }
   tickRealmNodes(dt);
   tickMarches(dt);
+  tickLeaders(dt);
   tickThrone();
   tickSocial();
   tickRallies();

@@ -333,7 +333,10 @@ function realmItemView(t){
         <span class="th-av ${o ? '' : 'empty'}">${o ? o.avatar : '👤'}</span><span class="th-q">?</span>
         <div class="th-info"><b>${o ? o.name : 'Trono libre'}</b>${o ? `${o.server} · ${o.guild}<br>📍 ${o.r + 1}, ${o.c + 1}<br>` : ''}<span class="th-timer">${throneTimerText()}</span></div>`};
   }
-  if(t.kind === 'my_castle') return {k, cls:'rm-my-castle', sig:'m' + myLv + titleSig('me') + '|' + ensurePlayerState().name, html:L('🏰', `<span class="rm-lbl">${esc(ensurePlayerState().name)}</span><span class="rm-lbl sub">Nv.${myLv}</span>` + titleBadge('me'))};
+  if(t.kind === 'my_castle'){   // Bloque P3: castillo quemado con la marca «Sin Líder» mientras el Líder está capturado/caído
+    const burned = !!(state.leader && state.leader.burned && state.leader.status !== 'free');
+    return {k, cls:'rm-my-castle' + (burned ? ' rm-burned' : ''), sig:'m' + myLv + titleSig('me') + '|' + ensurePlayerState().name + (burned ? '|burn' : ''), html:L(burned ? '🔥' : '🏰', `<span class="rm-lbl">${esc(ensurePlayerState().name)}</span><span class="rm-lbl sub">${burned ? '🔥 Sin Líder' : 'Nv.' + myLv}</span>` + titleBadge('me'))};
+  }
   if(t.kind === 'ally_castle' || t.kind === 'enemy_castle')
     return {k, cls:t.kind === 'ally_castle' ? 'rm-ally-castle' : 'rm-enemy-castle', sig:[t.kind, t.ico, t.owner, t.lv, titleSig(t.id)].join('|'), html:L(t.ico, `<span class="rm-lbl">${String(t.owner || '').split(' ')[0]}</span><span class="rm-lbl sub">Nv.${t.lv}</span>` + titleBadge(t.id))};
   if(t.kind === 'node') return {k, cls:'rm-node', sig:['n', t.ico, t.lv, t.marchId ? 1 : 0].join('|'), html:L(t.ico, `<span class="rm-lbl">${t.marchId ? '⏳' : 'Nv.' + t.lv}</span>`)};
@@ -437,11 +440,79 @@ function marchVisual(m){
   return {phase:'gather', f:1, gathered:g, left:Math.max(0, m.gatherSecs - t)};
 }
 
+/* ┌─ GUÍA · LÍDERES EN EL MAPA DEL REINO (Bloque P3)
+   │ QUÉ ES:       Dibuja al Líder capturado viajando (línea + figura) hacia el castillo del captor, y la animación DISTINTA de liberación
+   │               (vuelve a casa). Lee state.prisoners (enemigos que yo capturé) y state.leader.cap (mi Líder capturado).
+   │ ✏️ EDITAR:     Duración de la animación de liberación (LEADER_RELEASE_FX_SEC) y los emoji/sprites en LEADER_VISUAL_STATES (game.js).
+   │ 🔁 REEMPLAZAR: Sustituye el emoji por un sprite con registerVisual('leader', id, {sprite:'img/x.webp'}) — sin tocar este archivo.
+   │ ⛔ NO TOCAR:   Los hooks onLeaderCapture / onLeaderRelease y las clases .rm-lead (ver CSS en index.html).
+   └────────────────────────────────────────────────────────── */
+const LEADER_RELEASE_FX_SEC = 9;
+const _leaderRelFx = [];   // animaciones de liberación en curso {from, to, start, ico}
+if(typeof GameHooks !== 'undefined'){
+  GameHooks.on('onLeaderRelease', e => {
+    if(!e) return;
+    const from = e.mine ? (e.cap && e.cap.toIdx) : (e.prisoner && e.prisoner.toIdx);
+    const to = e.mine ? (e.cap && e.cap.fromIdx) : (e.prisoner && e.prisoner.fromIdx);
+    if(from == null || to == null) return;
+    _leaderRelFx.push({from, to, start:performance.now(), ico:(e.visual && e.visual.ico) || '🕊️', who:e.mine ? '👑' : ((e.prisoner && e.prisoner.ico) || '🦹')});
+  });
+}
+function leaderFxEl(fx, key, cls){
+  fx._lead = fx._lead || {};
+  let e = fx._lead[key];
+  if(!e){
+    e = document.createElement('div'); e.className = 'rm-lead ' + cls;
+    e.innerHTML = '<i class="rm-line"></i><b class="rm-unit"><span class="lf-a"></span><span class="lf-b"></span><small></small></b>';
+    fx.appendChild(e); fx._lead[key] = e; e._u = e.querySelector('.rm-unit'); e._l = e.querySelector('.rm-line'); e._a = e.querySelector('.lf-a'); e._b = e.querySelector('.lf-b'); e._s = e.querySelector('small');
+  }
+  return e;
+}
+function leaderFxPlace(e, from, to, f, ico, who, label){
+  if(!from || !to) return;
+  const S = REALM_SIZE, x1 = (from.c + 0.5) / S * 100, y1 = (from.r + 0.5) / S * 100, dx = to.c - from.c, dy = to.r - from.r;
+  e._l.style.cssText = `left:${x1}%;top:${y1}%;width:${Math.hypot(dx, dy) / S * 100}%;transform:rotate(${Math.atan2(dy, dx)}rad)`;
+  e._u.style.left = ((from.c + dx * f + 0.5) / S * 100) + '%'; e._u.style.top = ((from.r + dy * f + 0.5) / S * 100) + '%';
+  if(e._ia !== who){ e._ia = who; e._a.textContent = who; } if(e._ib !== ico){ e._ib = ico; e._b.textContent = ico; } if(e._st !== label){ e._st = label; e._s.textContent = label; }
+}
+function updateLeaderFx(fx){
+  if(!state.realm) return;
+  const now = Date.now(), alive = {}, cs = (typeof LEADER_VISUAL_STATES !== 'undefined') ? LEADER_VISUAL_STATES : {capture:{ico:'⛓️'}, release:{ico:'🕊️'}};
+  (state.prisoners || []).forEach(p => {   // enemigo capturado → viaja a MI castillo
+    if(p.phase !== 'travel') return;
+    const k = 'p' + p.id; alive[k] = 1;
+    const f = Math.min(1, Math.max(0, (now - p.since) / Math.max(1, p.travelEnd - p.since)));
+    leaderFxPlace(leaderFxEl(fx, k, 'capture'), state.realm[p.fromIdx], state.realm[p.toIdx], f, cs.capture.ico, p.ico, '⛓️ ' + fmtTime(Math.max(0, (p.travelEnd - now) / 1000)));
+  });
+  const L = state.leader;
+  if(L && L.status === 'captured' && L.cap && L.cap.phase === 'travel'){   // MI Líder → castillo del captor
+    alive.mine = 1;
+    const c = L.cap, f = Math.min(1, Math.max(0, (now - c.since) / Math.max(1, c.travelEnd - c.since)));
+    leaderFxPlace(leaderFxEl(fx, 'mine', 'capture mine'), state.realm[c.fromIdx], state.realm[c.toIdx], f, cs.capture.ico, '👑', '⛓️ ' + fmtTime(Math.max(0, (c.travelEnd - now) / 1000)));
+  }
+  for(let i = _leaderRelFx.length - 1; i >= 0; i--){   // liberación: animación distinta (vuelve a casa)
+    const r = _leaderRelFx[i], f = (performance.now() - r.start) / (LEADER_RELEASE_FX_SEC * 1000);
+    if(f >= 1){ _leaderRelFx.splice(i, 1); continue; }
+    const k = 'r' + r.start; alive[k] = 1;
+    leaderFxPlace(leaderFxEl(fx, k, 'release'), state.realm[r.from], state.realm[r.to], f, r.ico, r.who, '🕊️ libre');
+  }
+  if(fx._lead) Object.keys(fx._lead).forEach(k => { if(!alive[k]){ fx._lead[k].remove(); delete fx._lead[k]; } });
+}
+function updateNoLeaderChip(){   // chip «Sin Líder» visible en Ciudad y Reino
+  let c = document.getElementById('noLeaderChip');
+  const on = !!(state.leader && state.leader.burned && state.leader.status !== 'free');
+  if(!on){ if(c) c.remove(); return; }
+  if(!c){ c = document.createElement('button'); c.type = 'button'; c.id = 'noLeaderChip'; c.onclick = () => (typeof openPrisonScreen === 'function' ? openPrisonScreen() : null); document.body.appendChild(c); }
+  const txt = state.leader.status === 'dead' ? '☠️ Líder caído' : '🔥 Sin Líder';
+  if(c.textContent !== txt) c.textContent = txt;
+}
+
 function updateRealmFx(){
   if(state.mapView !== 'realm') return;
   updateThroneTimer();
   const fx = document.getElementById('realmFx');
   if(!fx) return;
+  updateLeaderFx(fx);
   const ms = ensureMarches(), alive = {};
   ms.forEach(m => {
     alive[m.id] = true;
@@ -548,6 +619,7 @@ function visualLoop(ts){
   _visLast = ts;
   if(state.mapView === 'realm') updateRealmFx();
   else updateCastleWalkers(performance.now() / 1000);
+  updateNoLeaderChip();
 }
 
 /* ---------- Eventos de arrastre, zoom y toques ---------- */

@@ -158,6 +158,12 @@ function defaultState(){
     adventure: {cleared:0},
     campaign: {cleared:0, bossClaimed:{}, wins:0, losses:0},
     energy: {cur:ENERGY_CFG.base, at:0},
+    leader: {heroId:null, status:'free', cap:null, deadAt:0, burned:false},
+    prisoners: [],
+    npcLeaders: {},
+    assaultCd: {},
+    npcRaid: {next:0, shield:0},
+    syncQueue: [],
     guildReward: false,   // recompensa única «Únete a un gremio» (alliance.js; también se valida en Supabase)
     freeExp: 0,
     mail: [], chat: [], chatGuild: [], chatAtk: [], rallies: [],
@@ -247,7 +253,7 @@ function migrateState(st, p){
     Object.keys(st.bags).forEach(k => { st.bags[k] = {...(p.bags[k] || {})}; });
   }
   st.clockOffsetMs = Number(p.clockOffsetMs) || 0;
-  [[7, 11, 'coliseum', CONFIG.coliseumUnlockCastle], [5, 9, 'soulforge', CONFIG.forgeCastle]].forEach(([r, c, slot, need]) => {
+  [[7, 11, 'coliseum', CONFIG.coliseumUnlockCastle], [5, 9, 'soulforge', CONFIG.forgeCastle], [9, 11, 'prison', CONFIG.prisonCastle]].forEach(([r, c, slot, need]) => {
     const gc = st.grid[r * GRID_SIZE + c];
     if(gc && gc.kind === 'ground') st.grid[r * GRID_SIZE + c] = {r, c, kind:'plot', slot, need, outer:false, bld:null, lv:0, ghost:slot};
   });
@@ -407,6 +413,31 @@ function registerVisual(kind, id, patch){ const d = getVisualDef(kind, id); Obje
 const LEADER_VISUAL_STATES = {
   capture: {id:'capture', ico:'⛓️', cls:'lm-capture', sprite:null, model:null, anim:'drag',   fx:null},
   release: {id:'release', ico:'🕊️', cls:'lm-release', sprite:null, model:null, anim:'return', fx:null}
+};
+
+
+/* ┌─ GUÍA · Prisión y Héroe Líder (constantes)
+   │ QUÉ ES:       Números de balance del Líder y de la Prisión (estilo Lords Mobile).
+   │ ✏️ EDITAR:     PRISON_CFG / LEADER_CFG. Tiempos en segundos.
+   │ ⛔ NO TOCAR:   Debe ir ANTES de `let state = loadState()`.
+   └────────────────────────────────────────────────────────── */
+const LEADER_CFG = {specBoost:1.5};   // el Líder libre multiplica ×1.5 sus especialidades; cautivo/caído → 0
+const PRISON_CFG = {
+  buildCastle: CONFIG.prisonCastle,   // Castillo necesario para construir la Prisión
+  execCastle: 15,                     // Castillo necesario para EJECUTAR (por debajo solo se puede liberar)
+  holdSec: 28800,                     // 8 h: pasado ese tiempo el preso es liberado solo
+  travelSec: 14,                      // viaje del Líder capturado hasta el castillo del captor (visible en el mapa)
+  enterSec: 5,                        // paseo del castillo al edificio Prisión
+  maxPrisoners: 3,                    // celdas
+  ransomGems: 300,                    // rescate: el dueño paga para liberar a su Líder
+  reviveGems: 500,                    // Elixir de Resurrección (compra directa en Tienda, no se apila)
+  npcRecoverSec: 3600,                // un Líder NPC ejecutado vuelve tras este tiempo
+  captureRatio: 1.5,                  // poder atacante / defensor necesario para derrotar POR COMPLETO las defensas (único caso en que se captura)
+  assaultCdSec: 600,                  // enfriamiento para volver a asaltar el mismo castillo
+  raidMinCastle: 12,                  // Castillo mínimo para recibir asaltos de NPC
+  raidEverySec: [2400, 5400],         // intervalo aleatorio entre asaltos NPC (solo con el juego abierto)
+  raidFirstDelaySec: 1800,            // gracia tras abrir el juego
+  shieldSec: 21600                    // escudo de paz tras ser asaltado (6 h)
 };
 
 /* sanitizeState se declara más abajo (function hoisted): se usa ya en loadState */
@@ -1439,7 +1470,9 @@ function heroSpecPctOf(id, type){
   ensureHeroState();
   const h = getHeroById(id), r = state.heroRoster[h.id];
   if(!r || !isHeroOwned(h.id)) return 0;
-  return (h.spec || []).reduce((a, s) => a + (s.type === type ? heroSpecValue(s, r.evo) : 0), 0);
+  if(leaderDisabled(h.id)) return 0;   // Líder capturado o caído: beneficios anulados
+  const base = (h.spec || []).reduce((a, s) => a + (s.type === type ? heroSpecValue(s, r.evo) : 0), 0);
+  return isLeaderHero(h.id) ? base * LEADER_CFG.specBoost : base;
 }
 function getHeroSpecPct(type){
   if(!state.heroes || !Array.isArray(state.heroes.unlocked) || !state.heroRoster) return 0;
@@ -2092,7 +2125,7 @@ function getWallDefense(){
 const POWER_CFG = {
   kBld:1.2, kTroop:1.17, kHero:3.6, kRes:1.15, kAdv:1.1,
   bldBase:240, bldPow:70,
-  bldW:{castle:3.2, techlab:1.5, barracks:1.25, farm:.85, sawmill:.85, quarry:.85, mint:.85, storage:.7, wall:1.1, treasury:1.0, warhall:1.4, soulforge:1.6, coliseum:1.6},
+  bldW:{castle:3.2, techlab:1.5, barracks:1.25, farm:.85, sawmill:.85, quarry:.85, mint:.85, storage:.7, wall:1.1, treasury:1.0, warhall:1.4, soulforge:1.6, coliseum:1.6, prison:1.4},
   heroAtk:2.2, heroDef:1.8, heroHp:.16, heroEvoMul:.10, heroEvoFlat:600, heroFrag:4, heroStory:1200,
   resBase:1700, resStep:300, resMil:1.5,
   advBase:4000, advStep:900
@@ -2219,6 +2252,7 @@ function openProfile(){
       <div class="info-row"><span>Servidor / Gremio</span><b>${esc(state.serverName || '—')} · ${esc((state.guild && state.guild.name) || 'Sin gremio')}</b></div>
     </div>
     <button type="button" class="btn sm" style="margin-top:8px" onclick="openPowerBreakdown()">📊 Desglose de poder</button>
+    <button type="button" class="btn sm gold" style="margin-top:8px" onclick="openLeaderPicker()">👑 Héroe Líder · ${esc(leaderHeroName())}</button>
     <button type="button" class="btn sm dim" style="margin-top:8px" onclick="closeInfoModal()">Cerrar</button></div>`);
 }
 function pfPencil(){ const m = $('#pfMenu'); if(m) m.innerHTML = `<button type="button" class="btn sm gold" onclick="pfRenameForm()">✏️ Cambiar nombre</button>`; }
@@ -2274,7 +2308,8 @@ function castleSheetHtml(tile, idx){
        <button type="button" class="btn sm gem" style="margin-top:8px" onclick="closeSheet();openPowerBreakdown()">📊 Desglose de poder</button>
        <button type="button" class="btn sm" style="margin-top:8px" onclick="closeSheet();openProfile()">✏️ Perfil / cambiar nombre</button>`
     : `<button type="button" class="btn sm gold" onclick="relocateCastleNextTo(${idx})">📜 Trasladar mi ${bldName('castle')} aquí al lado (1 Pergamino)</button>
-       ${enemy ? `<button type="button" class="btn sm gem" style="margin-top:8px" onclick="closeSheet();openSheet('combat')">⚔️ Ir a Combate</button>` : ''}`;
+       ${enemy ? `<button type="button" class="btn sm gold" style="margin-top:8px" onclick="openAssaultModal(${idx})">🏴 Asaltar castillo</button>
+       <button type="button" class="btn sm gem" style="margin-top:8px" onclick="closeSheet();openSheet('combat')">⚔️ Ir a Combate</button>` : ''}`;
   return `<div class="sh-head"><div class="bigico" style="background:${mine ? '#b47812' : enemy ? '#7f1d1d' : '#1e3a8a'}">${mine ? '🏰' : tile.ico}</div>
       <div><h2>${esc(mine ? 'Tu ' + bldName('castle') : tile.name)}</h2><p>${esc(owner)} · ⚡ Poder ${fmtNum(pw)}</p></div>
       <button type="button" class="x" onclick="closeSheet()">✕</button></div>
@@ -2374,6 +2409,9 @@ function getBuildingLimitError(bldId, targetLv){
     if(bldId === 'techlab' && castleLv < CONFIG.researchCastle){
       return `El ${BLD.techlab.name} se desbloquea al ${bldName('castle')} Nv. ${CONFIG.researchCastle}`;
     }
+    if(bldId === 'prison' && castleLv < CONFIG.prisonCastle){
+      return `La ${BLD.prison.name} se desbloquea al ${bldName('castle')} Nv. ${CONFIG.prisonCastle}`;
+    }
     if(bldId === 'soulforge' && castleLv < CONFIG.forgeCastle){
       return `La ${BLD.soulforge.name} se desbloquea al ${bldName('castle')} Nv. ${CONFIG.forgeCastle}`;
     }
@@ -2383,7 +2421,7 @@ function getBuildingLimitError(bldId, targetLv){
     if(bldId === 'warhall' && castleLv < CONFIG.warhallCastle){
       return `El ${BLD.warhall.name} se desbloquea al ${bldName('castle')} Nv. ${CONFIG.warhallCastle}`;
     }
-    if((bldId === 'techlab' || bldId === 'treasury' || bldId === 'warhall' || bldId === 'soulforge' || bldId === 'coliseum') && countBuildingsOfType(bldId) >= 1){
+    if((bldId === 'techlab' || bldId === 'treasury' || bldId === 'warhall' || bldId === 'soulforge' || bldId === 'coliseum' || bldId === 'prison') && countBuildingsOfType(bldId) >= 1){
       return `Solo puedes construir 1 ${BLD[bldId].name}`;
     }
     if(isResourceProducer(bldId)){
@@ -2406,6 +2444,7 @@ function getBuildingLimitError(bldId, targetLv){
       }
     }
   }
+  if(bldId === 'prison' && targetLv > 1) return `La ${BLD.prison.name} no se mejora de nivel`;
   if(bldId === 'soulforge' && targetLv > 1) return `La ${BLD.soulforge.name} no se mejora de nivel`;
   if(bldId === 'warhall'){
     const needBooks = getSpecialItemCost('warhall', targetLv);
@@ -2997,6 +3036,10 @@ function onPlotClick(idx){
     openColiseumScreen('squad');
     return;
   }
+  if(cell.bld === 'prison' && (cell.lv || 0) > 0){
+    openPrisonScreen();
+    return;
+  }
   if(cell.bld === 'wall' && (cell.lv || 0) > 0){
     openSheet('plot', idx);
     return;
@@ -3141,6 +3184,7 @@ function getRequiredBuildings(bldId, targetLv){
     if(bldId === 'techlab') needCastle = Math.max(needCastle, CONFIG.researchCastle);
     if(bldId === 'warhall') needCastle = Math.max(needCastle, CONFIG.warhallCastle);
     if(bldId === 'soulforge') needCastle = Math.max(needCastle, CONFIG.forgeCastle);
+    if(bldId === 'prison') needCastle = Math.max(needCastle, CONFIG.prisonCastle);
     if(bldId === 'wall') needCastle = Math.max(needCastle, CONFIG.wallCastle);
     if(bldId === 'treasury') needCastle = Math.max(needCastle, 8);
     reqs.push({
@@ -4523,6 +4567,7 @@ function sanitizeState(st){
   st.gems = int(st.gems);
   sanitizeEnergyFor(st);
   st.guildReward = !!st.guildReward;
+  sanitizeLeaderFor(st);
   st.vaultSeals = int(st.vaultSeals);
   st.combatBooks = int(st.combatBooks);
   if('relocateScrolls' in st) st.relocateScrolls = int(st.relocateScrolls);
@@ -4723,3 +4768,311 @@ function campaignSweep(n, times){
   return {times, cost, ...tot};
 }
 
+/* ┌─ GUÍA · HÉROE LÍDER Y PRISIÓN (lógica)
+   │ QUÉ ES:       Líder (1 héroe elegido en el Perfil), cautiverio, celdas de la Prisión, liberar / ejecutar / rescatar / resucitar.
+   │ ✏️ EDITAR:     Números en PRISON_CFG / LEADER_CFG. Textos de Buzón en cada función.
+   │ 🔁 REEMPLAZAR: Cada función por otra con el mismo nombre. La interfaz vive en index.html (renderPrisonSheet).
+   │ ⛔ NO TOCAR:   Nombres de hooks (onLeader*) y la forma de state.leader / state.prisoners / state.syncQueue.
+   │ HOOKS:        onLeaderCapture · onLeaderArrive · onLeaderEnterPrison · onLeaderRelease · onLeaderExecute · onLeaderRevive
+   │               (distintos para captura y liberación; la capa visual/map.js se suscribe con GameHooks.on).
+   └────────────────────────────────────────────────────────── */
+function sanitizeLeaderFor(st){
+  const L = st.leader && typeof st.leader === 'object' ? st.leader : {};
+  const cap = L.cap && typeof L.cap === 'object' ? L.cap : null;
+  st.leader = {
+    heroId: typeof L.heroId === 'string' ? L.heroId : null,
+    status: ['free', 'captured', 'dead'].includes(L.status) ? L.status : 'free',
+    cap: cap ? {by:String(cap.by || '—'), tag:String(cap.tag || ''), kingdom:String(cap.kingdom || ''), castleLv:Math.max(1, Math.floor(Number(cap.castleLv) || 1)), since:Number(cap.since) || 0, until:Number(cap.until) || 0, phase:['travel', 'prison'].includes(cap.phase) ? cap.phase : 'prison', travelEnd:Number(cap.travelEnd) || 0, fromIdx:Number(cap.fromIdx) || 0, toIdx:Number(cap.toIdx) || 0} : null,
+    deadAt: Number(L.deadAt) || 0,
+    burned: !!L.burned
+  };
+  if(st.leader.status !== 'captured') st.leader.cap = null;
+  if(st.leader.status === 'captured' && !st.leader.cap) st.leader.status = 'free';
+  st.prisoners = (Array.isArray(st.prisoners) ? st.prisoners : []).filter(p => p && typeof p === 'object').slice(0, 12).map(p => ({
+    id:String(p.id || ('p' + Math.random().toString(36).slice(2, 8))), name:String(p.name || 'Líder enemigo'), owner:String(p.owner || '—'), tag:String(p.tag || ''),
+    ico:String(p.ico || '🦹'), castleLv:Math.max(1, Math.floor(Number(p.castleLv) || 1)), npcId:p.npcId ? String(p.npcId) : null,
+    since:Number(p.since) || 0, until:Number(p.until) || 0, travelEnd:Number(p.travelEnd) || 0, enterEnd:Number(p.enterEnd) || 0,
+    phase:['travel', 'enter', 'prison'].includes(p.phase) ? p.phase : 'prison', fromIdx:Number(p.fromIdx) || 0, toIdx:Number(p.toIdx) || 0 }));
+  if(!st.npcLeaders || typeof st.npcLeaders !== 'object') st.npcLeaders = {};
+  if(!st.assaultCd || typeof st.assaultCd !== 'object') st.assaultCd = {};
+  st.npcRaid = {next:Number(st.npcRaid && st.npcRaid.next) || 0, shield:Number(st.npcRaid && st.npcRaid.shield) || 0};
+  if(!Array.isArray(st.syncQueue)) st.syncQueue = [];
+  st.syncQueue = st.syncQueue.slice(-60);
+  return st;
+}
+function ensureLeaderState(){ if(!state.leader || typeof state.leader !== 'object' || !Array.isArray(state.prisoners)) sanitizeLeaderFor(state); return state.leader; }
+function isLeaderHero(id){ return !!state.leader && !!id && state.leader.heroId === id; }
+function leaderDisabled(id){ return !!state.leader && !!id && state.leader.heroId === id && state.leader.status !== 'free'; }
+function leaderHeroName(){ const L = ensureLeaderState(), h = L.heroId && HEROES.find(x => x.id === L.heroId); return h ? h.name : 'Sin elegir'; }
+function leaderHeroDef(){ const L = ensureLeaderState(); return (L.heroId && HEROES.find(x => x.id === L.heroId)) || null; }
+function prisonBuilt(){ return hasBuiltType('prison'); }
+function leaderSyncPush(type, payload){   // cola lista para Supabase (se vacía con el bloque de sincronización)
+  ensureLeaderState();
+  state.syncQueue.push({id:'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), type, at:Date.now(), payload:payload || {}});
+  state.syncQueue = state.syncQueue.slice(-60);
+}
+function openLeaderPicker(){
+  ensureHeroState();
+  const L = ensureLeaderState(), owned = HEROES.filter(h => isHeroOwned(h.id));
+  const locked = L.status !== 'free';
+  showModal(`<div style="text-align:center"><div style="font-size:16px;font-weight:900">👑 Héroe Líder</div>
+    <div style="font-size:11.5px;color:var(--mute);margin:4px 0 8px">Tu Líder potencia sus especialidades ×${LEADER_CFG.specBoost}. Si lo capturan o cae, <b>pierde todos sus beneficios</b> hasta que lo rescates o resucites.</div>
+    ${locked ? `<div class="prereq-box">🔒 No puedes cambiar de Líder mientras esté ${L.status === 'captured' ? 'capturado' : 'caído'}.</div>` : ''}
+    ${owned.length ? owned.map(h => `<button type="button" class="btn sm ${L.heroId === h.id ? 'gold' : ''}" style="margin-top:6px" ${locked ? 'disabled' : ''} onclick="setLeaderHero('${h.id}')">${h.ico} ${esc(h.name)}${L.heroId === h.id ? ' · ✔ Líder' : ''}</button>`).join('') : '<div class="info-box">Aún no tienes héroes. Invoca uno en la Forja de Almas.</div>'}
+    <button type="button" class="btn sm dim" style="margin-top:8px" onclick="openProfile()">← Volver</button></div>`);
+}
+function setLeaderHero(id){
+  const L = ensureLeaderState();
+  if(L.status !== 'free') return toast('🔒 Tu Líder no está disponible');
+  if(!isHeroOwned(id)) return toast('⚠️ Ese héroe no está disponible');
+  L.heroId = id; saveState(); renderHUD();
+  toast('👑 ' + leaderHeroName() + ' es tu Líder'); openLeaderPicker();
+}
+/* ---- Captura de un Líder enemigo → viaja a MI castillo → pasa a la Prisión ---- */
+function npcLeaderInfo(tile){   // datos del Líder de un castillo NPC del Reino
+  const owner = String(tile.owner || tile.name || 'Líder').replace(/\s*\[.*\]/, ''), tag = (String(tile.owner || '').match(/\[(\w+)\]/) || [])[1] || '';
+  return {npcId:tile.id || null, name:owner, owner, tag, ico:tile.ico || '🦹', castleLv:tile.lv || 1};
+}
+function captureEnemyLeader(info, fromIdx){
+  ensureLeaderState();
+  if(!prisonBuilt()){ toast('🔒 Necesitas la Prisión para retener Líderes'); return null; }
+  if(state.prisoners.length >= PRISON_CFG.maxPrisoners){ toast('⛓️ Todas las celdas están ocupadas'); return null; }
+  if(info.npcId && state.npcLeaders[info.npcId] && state.npcLeaders[info.npcId].status !== 'free'){ toast('⚠️ Ese Líder ya está retenido o caído'); return null; }
+  const now = Date.now(), p = {id:'p' + now.toString(36), name:info.name, owner:info.owner, tag:info.tag || '', ico:info.ico || '🦹', castleLv:info.castleLv || 1, npcId:info.npcId || null,
+    since:now, travelEnd:now + PRISON_CFG.travelSec * 1000, enterEnd:0, until:now + PRISON_CFG.holdSec * 1000, phase:'travel', fromIdx:Number(fromIdx) || 0, toIdx:getMyRealmIndex()};
+  state.prisoners.push(p);
+  if(p.npcId) state.npcLeaders[p.npcId] = {status:'captured', at:now};
+  leaderSyncPush('leader_capture', {prisoner:p.id, target:p.name, castleLv:p.castleLv});
+  GameHooks.emit('onLeaderCapture', {dir:'to_castle', prisoner:p, fromIdx:p.fromIdx, toIdx:p.toIdx, visual:LEADER_VISUAL_STATES.capture});
+  saveState(); renderHUD();
+  return p;
+}
+function prisonerRemaining(p){ return Math.max(0, Math.ceil((p.until - Date.now()) / 1000)); }
+function tickLeaders(dt){
+  if(!state.prisoners) return;
+  const now = Date.now(); let dirty = false;
+  state.prisoners.slice().forEach(p => {
+    if(p.phase === 'travel' && now >= p.travelEnd){ p.phase = 'enter'; p.enterEnd = now + PRISON_CFG.enterSec * 1000; dirty = true; GameHooks.emit('onLeaderArrive', {prisoner:p, at:'castle'}); }
+    else if(p.phase === 'enter' && now >= p.enterEnd){ p.phase = 'prison'; dirty = true; GameHooks.emit('onLeaderEnterPrison', {prisoner:p}); }
+    else if(p.phase === 'prison' && now >= p.until){ leaderRelease(p.id, true); dirty = true; }
+  });
+  const L = state.leader;
+  if(L && L.status === 'captured' && L.cap && L.cap.phase === 'travel' && now >= L.cap.travelEnd){ L.cap.phase = 'prison'; dirty = true; GameHooks.emit('onLeaderArrive', {mine:true, at:'enemy_castle', cap:L.cap}); }
+  if(L && L.status === 'captured' && L.cap && L.cap.phase === 'prison' && L.cap.until && now >= L.cap.until){ leaderFreeMine('Tu captor te liberó tras el tiempo de cautiverio.', true); dirty = true; }
+  Object.keys(state.npcLeaders || {}).forEach(k => { const n = state.npcLeaders[k]; if(n && n.status === 'dead' && now - n.at >= PRISON_CFG.npcRecoverSec * 1000){ delete state.npcLeaders[k]; dirty = true; } });
+  tickRaids();
+  if(dirty){ saveState(); if(sheetMode === 'prison') renderHUD(); }
+}
+function prisonerById(id){ return (state.prisoners || []).find(p => p.id === id) || null; }
+function leaderRelease(id, auto){
+  const p = prisonerById(id); if(!p) return false;
+  state.prisoners = state.prisoners.filter(x => x.id !== id);
+  if(p.npcId) delete state.npcLeaders[p.npcId];
+  leaderSyncPush('leader_release', {prisoner:p.id, target:p.name, auto:!!auto});
+  GameHooks.emit('onLeaderRelease', {dir:'to_home', prisoner:p, auto:!!auto, visual:LEADER_VISUAL_STATES.release});
+  addMail('🕊️ Líder liberado', `${esc(p.name)} fue ${auto ? 'liberado automáticamente al cumplirse el tiempo de cautiverio' : 'liberado de tu Prisión'}.`, 'informe');
+  saveState(); renderHUD(); toast('🕊️ ' + p.name + ' liberado');
+  return true;
+}
+function prisonerCanExecute(p){ return getCastleLv() >= PRISON_CFG.execCastle; }
+function leaderExecute(id){
+  const p = prisonerById(id); if(!p) return false;
+  if(p.phase !== 'prison') return toast('⏳ Espera a que llegue a la celda'), false;
+  if(!prisonerCanExecute(p)) return toast(`🔒 Ejecutar requiere ${bldName('castle')} Nv. ${PRISON_CFG.execCastle}`), false;
+  state.prisoners = state.prisoners.filter(x => x.id !== id);
+  if(p.npcId) state.npcLeaders[p.npcId] = {status:'dead', at:Date.now()};
+  leaderSyncPush('leader_execute', {prisoner:p.id, target:p.name, owner:p.owner});   // el servidor avisa por correo al dueño real
+  GameHooks.emit('onLeaderExecute', {prisoner:p});
+  addMail('⚔️ Líder ejecutado', `Ejecutaste a <b>${esc(p.name)}</b>. Su Líder queda inutilizado hasta que lo resuciten.`, 'informe');
+  saveState(); renderHUD(); toast('⚔️ ' + p.name + ' fue ejecutado');
+  return true;
+}
+function askLeaderRelease(id){ const p = prisonerById(id); if(p) allianceAskSafe(`¿Liberar a <b>${esc(p.name)}</b>?`, () => leaderRelease(id)); }
+function askLeaderExecute(id){ const p = prisonerById(id); if(p) allianceAskSafe(`¿<b>Ejecutar</b> a ${esc(p.name)}? Su Líder quedará inutilizado hasta que lo resuciten.`, () => leaderExecute(id)); }
+function allianceAskSafe(msg, fn){   // confirmación reutilizable (modal)
+  window.__askFn = fn;
+  showModal(`<div style="text-align:center"><div style="font-size:34px">❓</div><div style="font-size:13.5px;margin:8px 0;line-height:1.4">${msg}</div><div class="grid2"><button type="button" class="btn dim" onclick="closeInfoModal()">Cancelar</button><button type="button" class="btn gold" onclick="closeInfoModal();window.__askFn && window.__askFn()">Confirmar</button></div></div>`);
+}
+/* ---- MI Líder capturado / caído (los ataques de otros llegan con el siguiente bloque) ---- */
+function captureMyLeader(by, tag, castleLv, kingdom, fromIdx, toIdx){
+  const L = ensureLeaderState();
+  if(!L.heroId || L.status !== 'free') return false;
+  const now = Date.now();
+  L.status = 'captured'; L.burned = true;
+  L.cap = {by:by || 'Enemigo', tag:tag || '', kingdom:kingdom || '', castleLv:castleLv || 10, since:now, travelEnd:now + PRISON_CFG.travelSec * 1000, until:now + PRISON_CFG.holdSec * 1000, phase:'travel', fromIdx:Number(fromIdx) || getMyRealmIndex(), toIdx:Number(toIdx) || 0};
+  leaderSyncPush('my_leader_captured', {by:L.cap.by, tag:L.cap.tag});
+  GameHooks.emit('onLeaderCapture', {dir:'to_enemy', mine:true, cap:L.cap, hero:L.heroId, visual:LEADER_VISUAL_STATES.capture});
+  addMail('⛓️ ¡Tu Líder fue capturado!', `<b>${esc(leaderHeroName())}</b> fue capturado por <b>${esc(L.cap.by)}</b>${L.cap.tag ? ' [' + esc(L.cap.tag) + ']' : ''}. Sus beneficios están anulados. Puedes pagar un rescate o esperar a que lo liberen.`, 'informe');
+  saveState(); renderHUD();
+  return true;
+}
+function leaderFreeMine(msg, auto){
+  const L = ensureLeaderState(); if(L.status !== 'captured') return false;
+  const cap = L.cap; L.status = 'free'; L.cap = null; L.burned = false;
+  leaderSyncPush('my_leader_freed', {auto:!!auto});
+  GameHooks.emit('onLeaderRelease', {dir:'to_home', mine:true, cap, auto:!!auto, visual:LEADER_VISUAL_STATES.release});
+  addMail('🕊️ Tu Líder está libre', esc(msg || 'Tu Líder volvió a tu castillo.'), 'informe');
+  saveState(); renderHUD(); return true;
+}
+function leaderRansom(){
+  const L = ensureLeaderState(); if(L.status !== 'captured') return;
+  if((state.gems || 0) < PRISON_CFG.ransomGems) return toast(`💎 Necesitas ${PRISON_CFG.ransomGems} para el rescate`);
+  state.gems -= PRISON_CFG.ransomGems; leaderFreeMine('Pagaste el rescate y tu Líder regresó.', false); toast('🕊️ Líder rescatado');
+}
+function leaderKilledMine(by){
+  const L = ensureLeaderState(); if(!L.heroId || L.status === 'dead') return false;
+  L.status = 'dead'; L.cap = null; L.deadAt = Date.now(); L.burned = true;
+  leaderSyncPush('my_leader_executed', {by:by || '—'});
+  GameHooks.emit('onLeaderExecute', {mine:true, by});
+  addMail('☠️ Tu Líder fue ejecutado', `<b>${esc(leaderHeroName())}</b> fue ejecutado${by ? ' por <b>' + esc(by) + '</b>' : ''}. Queda <b>inutilizado</b> hasta que uses el Elixir de Resurrección (Tienda).`, 'informe');
+  saveState(); renderHUD(); return true;
+}
+/* Elixir de Resurrección: compra DIRECTA en la Tienda (no se apila ni se guarda en el Depósito) */
+function buyLeaderRevive(){
+  const L = ensureLeaderState();
+  if(L.status !== 'dead') return toast('⚠️ Tu Líder no está caído: el Elixir no se puede comprar ahora');
+  if((state.gems || 0) < PRISON_CFG.reviveGems) return toast(`💎 Necesitas ${PRISON_CFG.reviveGems}`);
+  state.gems -= PRISON_CFG.reviveGems; L.status = 'free'; L.cap = null; L.burned = false; L.deadAt = 0;
+  leaderSyncPush('my_leader_revived', {});
+  GameHooks.emit('onLeaderRevive', {hero:L.heroId});
+  addMail('✨ Líder resucitado', `<b>${esc(leaderHeroName())}</b> volvió a la vida y recuperó todos sus beneficios.`, 'sistema');
+  saveState(); renderHUD(); toast('✨ Líder resucitado');
+}
+function useReviveFromDeposit(){ toast('❌ El Elixir de Resurrección no se guarda en el Depósito: cómpralo en la Tienda cuando tu Líder haya caído'); }
+/* Prueba (solo Admin): simula capturas para ver la Prisión */
+function adminLeaderTest(kind){
+  ensureLeaderState();
+  if(kind === 'enemy'){ const t = (state.realm || []).find(x => x && x.kind === 'enemy_castle' && !(state.npcLeaders[x.id])); if(t) captureEnemyLeader(npcLeaderInfo(t), state.realm.indexOf(t)); else toast('Sin castillos enemigos libres'); }
+  if(kind === 'mine'){ if(!L_ok()) return; captureMyLeader('Vex', 'WAR', 16, 'Kael'); }
+  if(kind === 'kill'){ if(!L_ok()) return; leaderKilledMine('Vex [WAR]'); }
+  function L_ok(){ if(!state.leader.heroId){ toast('Elige primero un Líder en tu Perfil'); return false; } return true; }
+}
+
+/* ┌─ GUÍA · ASALTOS A CASTILLOS · CAPTURA DE LÍDERES (Bloque P2)
+   │ QUÉ ES:       Resolución de batallas de castillo (tú → NPC y NPC → tú), bajas de ambos bandos, 4 resultados, informes de Buzón
+   │               y mensajes épicos en el Chat de Ataques (con etiqueta de gremio, reino y bajas).
+   │ REGLA CLAVE:  El Líder SOLO se captura si las defensas quedan DERROTADAS POR COMPLETO (ratio ≥ PRISON_CFG.captureRatio).
+   │ RESULTADOS:   capture (defensas aniquiladas → Líder capturado) · victory (ganas, quedan defensores) · defeat (pierdes) · defended (defensa exitosa).
+   │ ✏️ EDITAR:     Umbrales en PRISON_CFG; fórmulas de bajas en resolveCastleBattle(); textos en castleEpicText().
+   │ ⛔ NO TOCAR:   Los nombres de los resultados ('capture','victory','defeat','defended') y de los hooks.
+   └────────────────────────────────────────────────────────── */
+function npcKingdomOf(tile){ return String((tile && tile.kingdom) || 'Valoria'); }
+function resolveCastleBattle(attPower, defPower){
+  const r = defPower > 0 ? attPower / defPower : 99;
+  let outcome, attLoss, defLoss;
+  if(r < 1){ outcome = 'defeat'; attLoss = Math.min(0.85, 0.35 + 0.45 * (1 - r)); defLoss = 0.10 + 0.35 * r; }
+  else if(r < PRISON_CFG.captureRatio){ const k = (r - 1) / (PRISON_CFG.captureRatio - 1); outcome = 'victory'; attLoss = 0.25 - 0.10 * k; defLoss = 0.45 + 0.30 * k; }
+  else{ outcome = 'capture'; attLoss = 0.10; defLoss = 1; }
+  return {ratio:r, outcome, attLoss, defLoss, defRemaining:Math.max(0, 1 - defLoss)};
+}
+function powerToTroops(p){ return Math.max(1, Math.round((Number(p) || 0) / 9)); }
+function applyTroopLoss(frac){   // quita esa fracción de TODAS mis tropas (en el hogar)
+  let lost = 0;
+  TROOPS.forEach(t => { const have = Math.floor(state.troops[t.id] || 0), l = Math.min(have, Math.round(have * frac)); if(l > 0){ state.troops[t.id] = have - l; lost += l; } });
+  return lost;
+}
+function castleEpicText(kind, A, D, res){
+  const at = `<b>${esc(A.name)}</b>${A.tag ? ' [' + esc(A.tag) + ']' : ''} (${esc(A.kingdom)})`, dt = `<b>${esc(D.name)}</b>${D.tag ? ' [' + esc(D.tag) + ']' : ''} (${esc(D.kingdom)})`;
+  const loss = `Bajas: ${esc(A.name)} −${fmtNum(res.aLost)} · ${esc(D.name)} −${fmtNum(res.dLost)}`;
+  const T = {
+    capture:  [`⛓️ ¡${at} aplastó las defensas de ${dt} y CAPTURÓ a su Líder! ${loss}`, `🔥 Las murallas de ${dt} cayeron. ${at} se lleva a su Líder encadenado. ${loss}`],
+    victory:  [`⚔️ ${at} venció a ${dt}, pero quedan defensores en pie (${Math.round(res.defRemaining * 100)}%). ${loss}`, `🛡️ Batalla feroz: ${at} se impone ante ${dt} sin romper del todo la defensa. ${loss}`],
+    defeat:   [`💀 ${at} fue repelido por ${dt} y huyó con grandes pérdidas. ${loss}`, `🏹 ${dt} resistió el asalto de ${at}. ${loss}`],
+    defended: [`🏰 ¡${dt} defendió con éxito su castillo ante ${at}! ${loss}`, `✨ ${at} se estrelló contra la defensa de ${dt}. ${loss}`]
+  };
+  const arr = T[kind] || T.victory; return arr[Math.floor(Math.random() * arr.length)];
+}
+function castleReport(kind, A, D, res, extra){
+  const titles = {capture:'⛓️ Líder capturado', victory:'⚔️ Victoria', defeat:'💀 Derrota', defended:'🏰 Defensa exitosa'};
+  const row = (l, a, d) => `<tr><td>${l}</td><td style="text-align:right">${a}</td><td style="text-align:right">${d}</td></tr>`;
+  addMail(`${titles[kind] || 'Batalla'} · ${esc(D.name)}`,
+    `<b>${esc(A.name)}</b>${A.tag ? ' [' + esc(A.tag) + ']' : ''} (${esc(A.kingdom)}) <b>vs</b> <b>${esc(D.name)}</b>${D.tag ? ' [' + esc(D.tag) + ']' : ''} (${esc(D.kingdom)})<br>
+     <table style="width:100%;font-size:12px;margin-top:6px"><tr><td></td><td style="text-align:right"><b>Atacante</b></td><td style="text-align:right"><b>Defensor</b></td></tr>
+     ${row('⚡ Poder', fmtNum(A.power), fmtNum(D.power))}${row('🪖 Tropas', fmtNum(A.troops), fmtNum(D.troops))}${row('☠️ Bajas', '−' + fmtNum(res.aLost), '−' + fmtNum(res.dLost))}${row('🛡️ Defensores restantes', '—', Math.round(res.defRemaining * 100) + '%')}</table>${extra ? '<br>' + extra : ''}`, 'informe', 'batalla');
+  const m = postChat(A.name, castleEpicText(kind, A, D, res).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&quot;/g, '"'), false, 'attack');   // el chat muestra texto plano m.kind = 'attack'; m.mine = (A.me || D.me) ? true : false; m.likes = 0; m.xs = 0; m.react = null;
+  GameHooks.emit('onAttackFeed', {kind, author:A.name, text:m.text, id:m.id});   // sync.js lo publica en Supabase
+}
+/* ---- Yo ataco un castillo NPC ---- */
+function assaultStatus(tile){
+  const cd = Math.max(0, Math.ceil(((state.assaultCd[tile.id] || 0) - Date.now()) / 1000));
+  return {cd, hasTroops:getTroopsPower() > 0, canCapture:prisonBuilt() && state.prisoners.length < PRISON_CFG.maxPrisoners && !(state.npcLeaders[tile.id])};
+}
+function assaultOutcomeLabel(o){ return {capture:'🟣 Captura', victory:'🟢 Victoria', defeat:'🔴 Derrota'}[o] || o; }
+function openAssaultModal(idx){
+  ensureLeaderState(); ensureRealmState();
+  const tile = state.realm[idx]; if(!tile || tile.kind !== 'enemy_castle') return toast('Selecciona un castillo enemigo');
+  const st = assaultStatus(tile), dp = npcCastlePower(tile), mine = getTotalPower();
+  const opts = [50, 75, 100].map(p => { const r = resolveCastleBattle(mine * p / 100, dp); return `<button type="button" class="btn sm ${st.cd || !st.hasTroops ? 'dim' : (r.outcome === 'capture' ? 'gold' : '')}" style="margin-top:6px" onclick="startCastleAssault(${idx},${p})">⚔️ Enviar ${p}% · ${assaultOutcomeLabel(r.outcome)}<br><small>${fmtNum(mine * p / 100)} vs ${fmtNum(dp)} · ratio ${r.ratio.toFixed(2)}</small></button>`; }).join('');
+  showModal(`<div style="text-align:center"><div style="font-size:17px;font-weight:900">🏴 Asaltar ${esc(tile.name)}</div>
+    <div style="font-size:12px;color:var(--mute);margin:4px 0">${esc(tile.owner)} · Castillo Nv. ${tile.lv} · ⚡ ${fmtNum(dp)}</div>
+    <div class="info-box" style="text-align:left;font-size:11.5px">Para <b>capturar al Líder</b> debes derrotar por completo sus defensas (ratio ≥ ${PRISON_CFG.captureRatio}) y tener la ${bldName('prison')} con una celda libre. Con ratio 1–${PRISON_CFG.captureRatio} ganas pero quedan defensores y no hay captura. Sufres bajas en todos los casos.</div>
+    ${!prisonBuilt() ? `<div class="prereq-box">⛓️ Sin ${bldName('prison')}: el Líder enemigo escapará.</div>` : (state.prisoners.length >= PRISON_CFG.maxPrisoners ? '<div class="prereq-box">⛓️ Celdas llenas: libera o ejecuta a alguien primero.</div>' : '')}
+    ${st.cd ? `<div class="prereq-box">⏳ Defensas recuperándose: ${fmtClock(st.cd)}</div>` : ''}${!st.hasTroops ? '<div class="prereq-box">🪖 No tienes tropas.</div>' : ''}
+    ${opts}<button type="button" class="btn sm dim" style="margin-top:8px" onclick="closeInfoModal()">Cancelar</button></div>`);
+}
+function startCastleAssault(idx, pct){
+  ensureLeaderState(); ensureRealmState();
+  const tile = state.realm[idx]; if(!tile || tile.kind !== 'enemy_castle') return;
+  const st = assaultStatus(tile);
+  if(st.cd) return toast('⏳ Sus defensas se están recuperando');
+  if(!st.hasTroops) return toast('🪖 No tienes tropas');
+  const frac = Math.max(0.25, Math.min(1, pct / 100));
+  const mine = getTotalPower() * frac, dp = npcCastlePower(tile), res = resolveCastleBattle(mine, dp);
+  const aTroops = Math.floor(TROOPS.reduce((a, t) => a + (state.troops[t.id] || 0), 0) * frac), dTroops = powerToTroops(dp);
+  const sentLoss = applyTroopLoss(res.attLoss * frac);
+  res.aLost = sentLoss; res.dLost = Math.round(dTroops * res.defLoss);
+  const me = ensurePlayerState(), A = {name:me.name, tag:(state.guild && state.guild.tag && state.guild.id) ? state.guild.tag : '', kingdom:state.serverName || 'Valoria', power:Math.round(mine), troops:aTroops, me:true};
+  const D = {name:npcLeaderInfo(tile).name, tag:npcLeaderInfo(tile).tag, kingdom:npcKingdomOf(tile), power:Math.round(dp), troops:dTroops};
+  state.assaultCd[tile.id] = Date.now() + PRISON_CFG.assaultCdSec * 1000;
+  let extra = '', kind = res.outcome;
+  if(res.outcome === 'capture'){
+    const p = captureEnemyLeader(npcLeaderInfo(tile), idx);
+    extra = p ? `⛓️ <b>${esc(D.name)}</b> será llevado a tu castillo y encerrado en la ${esc(bldName('prison'))}.` : '🏃 El Líder enemigo logró escapar (sin Prisión, celdas llenas o ya retenido).';
+  }
+  leaderSyncPush('castle_assault', {target:tile.id, outcome:kind, ratio:+res.ratio.toFixed(3), aLost:res.aLost, dLost:res.dLost});
+  GameHooks.emit('onCastleBattle', {kind, attacker:A, defender:D, res, mine:true});
+  castleReport(kind, A, D, res, extra);
+  saveState(); renderHUD(); closeInfoModal();
+  showModal(`<div style="text-align:center"><div style="font-size:42px">${{capture:'⛓️', victory:'⚔️', defeat:'💀'}[kind]}</div>
+    <div style="font-size:16px;font-weight:900;margin:4px 0">${assaultOutcomeLabel(kind)}</div>
+    <div style="font-size:12.5px;line-height:1.5">${esc(A.name)} vs ${esc(D.name)}<br>Tus bajas: <b>−${fmtNum(res.aLost)}</b> · Bajas enemigas: <b>−${fmtNum(res.dLost)}</b><br>Defensores restantes: <b>${Math.round(res.defRemaining * 100)}%</b></div>
+    ${extra ? `<div class="info-box" style="margin-top:8px;font-size:12px">${extra}</div>` : ''}
+    <button type="button" class="btn gold" style="margin-top:10px" onclick="closeInfoModal()">Entendido</button>${kind === 'capture' && prisonBuilt() ? `<button type="button" class="btn sm" style="margin-top:6px" onclick="closeInfoModal();openPrisonScreen()">⛓️ Ver Prisión</button>` : ''}</div>`);
+}
+/* ---- Un NPC asalta MI castillo ---- */
+function raidActive(){ return getCastleLv() >= PRISON_CFG.raidMinCastle && !!ensureLeaderState(); }
+function tickRaids(){
+  if(!state.realm || !raidActive()) return;
+  const R = state.npcRaid, now = Date.now();
+  if(!R.next){ R.next = now + PRISON_CFG.raidFirstDelaySec * 1000; return; }
+  if(now < R.next || now < R.shield) return;
+  const [a, b] = PRISON_CFG.raidEverySec; R.next = now + (a + Math.random() * (b - a)) * 1000;
+  npcRaid();
+}
+function npcRaid(force){
+  ensureRealmState(); ensureLeaderState();
+  const enemies = state.realm.filter(t => t && t.kind === 'enemy_castle'); if(!enemies.length) return false;
+  const tile = enemies[Math.floor(Math.random() * enemies.length)], idx = state.realm.indexOf(tile);
+  const attP = npcCastlePower(tile) * (0.7 + Math.random() * 0.6), defP = Math.max(0, getTroopsPower() + getHeroesPower() * 0.5);
+  const r = defP > 0 ? attP / defP : 99;
+  // Perspectiva del ATACANTE (NPC): ratio alto = captura; bajo = derrota (para nosotros: defensa exitosa)
+  const rr = resolveCastleBattle(attP, defP), info = npcLeaderInfo(tile);
+  const myTroops = Math.floor(TROOPS.reduce((a, t) => a + (state.troops[t.id] || 0), 0));
+  const dLost = applyTroopLoss(rr.defLoss), aTroops = powerToTroops(attP);
+  rr.aLost = Math.round(aTroops * rr.attLoss); rr.dLost = dLost;
+  const me = ensurePlayerState(), A = {name:info.name, tag:info.tag, kingdom:npcKingdomOf(tile), power:Math.round(attP), troops:aTroops};
+  const D = {name:me.name, tag:(state.guild && state.guild.id) ? state.guild.tag : '', kingdom:state.serverName || 'Valoria', power:Math.round(defP), troops:myTroops, me:true};
+  let kind = rr.outcome === 'defeat' ? 'defended' : rr.outcome, extra = '';
+  if(rr.outcome === 'capture'){
+    if(state.leader.heroId && state.leader.status === 'free'){ captureMyLeader(info.name, info.tag, info.castleLv, npcKingdomOf(tile), getMyRealmIndex(), idx); extra = `⛓️ Tu Líder <b>${esc(leaderHeroName())}</b> fue capturado y llevado a ${esc(info.name)}.`; }
+    else extra = state.leader.heroId ? '🛡️ Tu Líder ya estaba fuera de combate.' : '👑 No tenías Líder elegido: no hubo captura (elígelo en tu Perfil).';
+    state.leader.burned = state.leader.burned || state.leader.status !== 'free';
+  }
+  state.npcRaid.shield = Date.now() + PRISON_CFG.shieldSec * 1000;
+  leaderSyncPush('castle_raid', {attacker:info.name, outcome:kind, ratio:+r.toFixed(3), aLost:rr.aLost, dLost:rr.dLost});
+  GameHooks.emit('onCastleBattle', {kind, attacker:A, defender:D, res:rr, mine:false});
+  castleReport(kind, A, D, rr, extra);
+  saveState(); renderHUD(); toast({capture:'⛓️ ¡Capturaron a tu Líder!', victory:'⚔️ Te asaltaron y perdiste tropas', defended:'🏰 ¡Defendiste tu castillo!'}[kind] || '⚔️ Asalto');
+  return true;
+}
+function adminRaid(){ state.npcRaid.shield = 0; npcRaid(true); }
