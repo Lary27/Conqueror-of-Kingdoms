@@ -2300,11 +2300,37 @@ function openProfile(){
       <div class="info-row"><span>ID de jugador</span><b>${playerShortId()}</b></div>
       <div class="info-row"><span>Poder total</span><b>⚡ ${fmtNum(bd.total)}</b></div>
       <div class="info-row"><span>${bldName('castle')}</span><b>Nv.${getCastleLv()}</b></div>
+      <div class="info-row"><span>👑 VIP</span><b style="color:var(--gold)">Próximamente</b></div>
       <div class="info-row"><span>Servidor / Gremio</span><b>${esc(state.serverName || '—')} · ${esc((state.guild && state.guild.name) || 'Sin gremio')}</b></div>
     </div>
     <button type="button" class="btn sm" style="margin-top:8px" onclick="openPowerBreakdown()">📊 Desglose de poder</button>
+    <button type="button" class="btn sm dim" style="margin-top:8px" onclick="openVipSoon()">👑 Sistema VIP · Próximamente</button>
     <button type="button" class="btn sm gold" style="margin-top:8px" onclick="openLeaderPicker()">👑 Héroe Líder · ${esc(leaderHeroName())}</button>
     <button type="button" class="btn sm dim" style="margin-top:8px" onclick="closeInfoModal()">Cerrar</button></div>`);
+}
+/* VIP (marcador de posición): QUÉ ES: aviso «disponible próximamente». NO tiene niveles, estado ni servidor todavía.
+   EDITAR: el texto de abajo. REEMPLAZAR: cuando se defina el sistema VIP real. NO TOCAR: openProfile() lo llama por nombre. */
+function openVipSoon(){
+  showModal(`<div style="text-align:center">
+    <div class="sum-bigico">👑</div>
+    <div style="font-size:16px;font-weight:900;margin:6px 0 4px">Sistema VIP</div>
+    <div style="font-size:12.5px;color:var(--gold);font-weight:900;margin-bottom:6px">¡Disponible próximamente!</div>
+    <div style="font-size:12.5px;color:var(--mute);line-height:1.35">Estamos preparando los beneficios y niveles VIP. Pronto podrás verlos aquí.</div>
+    <button type="button" class="btn" style="margin-top:12px" onclick="openProfile()">Volver</button>
+  </div>`);
+}
+/* Servidor (marcador de posición, V4): QUÉ ES: aviso «Próximamente» al tocar el chip del servidor del HUD (#serverChip).
+   EDITAR: el texto. REEMPLAZAR: cuando exista cambio/información de servidor. NO TOCAR: index.html lo llama por nombre. */
+function openServerSoon(){
+  const nm = window.COKServerName || state.serverName || '—';
+  showModal(`<div style="text-align:center">
+    <div class="sum-bigico">🌐</div>
+    <div style="font-size:16px;font-weight:900;margin:6px 0 4px">Servidor</div>
+    <div style="font-size:13px;color:var(--gold);font-weight:900;margin-bottom:6px">${esc(nm)}</div>
+    <div style="font-size:12.5px;color:var(--gold);font-weight:900;margin-bottom:6px">¡Disponible próximamente!</div>
+    <div style="font-size:12.5px;color:var(--mute);line-height:1.35">Aquí podrás ver la información de tu servidor y cambiar de reino.</div>
+    <button type="button" class="btn" style="margin-top:12px" onclick="closeInfoModal()">Cerrar</button>
+  </div>`);
 }
 function pfPencil(){ const m = $('#pfMenu'); if(m) m.innerHTML = `<button type="button" class="btn sm gold" onclick="pfRenameForm()">✏️ Cambiar nombre</button>`; }
 function pfRenameForm(){

@@ -1318,6 +1318,152 @@ input,textarea{user-select:text;-webkit-user-select:text;touch-action:auto}
 .top-bar .top-right{gap:4px}
 .top-bar .gem-pill{padding:3px 7px;font-size:11.5px}
 .top-bar .shop-btn{padding:4px 7px;font-size:11.5px}   /* los avisos se ven también sobre la pantalla «Ver» */
+
+/* ───────── 1.10 · SISTEMA VISUAL BASE (V2 del rediseño de HUD) ─────────
+   QUÉ ES:        Variables (tokens) y clases reutilizables con prefijo --ui- / .ui-. Azul oscuro + dorado, medieval elegante.
+   ✏️ EDITAR:      Cambia un token en :root (--ui-*) y se actualiza todo lo que use .ui-*.
+   🔁 REEMPLAZAR:  V3–V13 usarán estas clases al rediseñar cada HUD. Aún NINGÚN HUD existente las usa: este bloque no cambia lo que ya se ve.
+   ↕️ MOVER:       Debe quedar AL FINAL del <style> (la última regla gana). En comentarios nunca escribir el cierre de comentario.
+   NO TOCAR:      Las variables antiguas (--bg, --panel, --gold, --acc...) y los ids/clases existentes siguen vivos; estos tokens las reutilizan. */
+:root{
+  /* Paleta */
+  --ui-bg-0:#080d18; --ui-bg-1:#0d1522; --ui-bg-2:#142038; --ui-bg-3:#1c2c4a;
+  --ui-gold:var(--gold); --ui-gold-hi:#ffe399; --ui-gold-lo:#d68914; --ui-gold-ink:#241400;
+  --ui-line:rgba(255,209,102,.38); --ui-line-soft:rgba(255,255,255,.12);
+  --ui-text:var(--ink); --ui-text-dim:var(--mute); --ui-ok:var(--ok); --ui-bad:var(--bad); --ui-info:var(--acc);
+  /* Tipografía (mínimo legible en móvil: 11px) */
+  --ui-font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --ui-fs-xs:11px; --ui-fs-sm:12px; --ui-fs-md:13px; --ui-fs-lg:15px; --ui-fs-xl:18px;
+  --ui-fw-normal:600; --ui-fw-bold:800; --ui-fw-black:900; --ui-lh:1.3;
+  /* Espaciado */
+  --ui-sp-1:4px; --ui-sp-2:6px; --ui-sp-3:8px; --ui-sp-4:12px; --ui-sp-5:16px;
+  /* Tamaños táctiles */
+  --ui-touch:44px; --ui-touch-sm:36px; --ui-icon:20px;
+  /* Radios y bordes */
+  --ui-r-sm:8px; --ui-r-md:12px; --ui-r-lg:16px; --ui-r-pill:99px; --ui-bw:1px; --ui-bw-strong:2px;
+  /* Sombras moderadas */
+  --ui-shadow-1:0 2px 6px rgba(0,0,0,.35); --ui-shadow-2:0 6px 16px rgba(0,0,0,.45); --ui-shadow-3:0 12px 28px rgba(0,0,0,.55);
+  /* Degradados */
+  --ui-grad-panel:linear-gradient(180deg,var(--ui-bg-3),var(--ui-bg-2));
+  --ui-grad-bar:linear-gradient(180deg,#1a2742,#10192b);
+  --ui-grad-gold:linear-gradient(180deg,#f7be42,var(--ui-gold-lo));
+  /* Áreas seguras (0 en PC y en móviles sin muesca) */
+  --ui-safe-t:env(safe-area-inset-top,0px); --ui-safe-b:env(safe-area-inset-bottom,0px);
+  --ui-safe-l:env(safe-area-inset-left,0px); --ui-safe-r:env(safe-area-inset-right,0px);
+  /* Capas (referencia; los z-index actuales no se tocan hasta V10/V13) */
+  --ui-z-hud:9; --ui-z-bar:10; --ui-z-sheet:25; --ui-z-modal:60; --ui-z-toast:75; --ui-z-tutorial:80;
+}
+/* Breakpoints: ≤359px móvil muy estrecho · 360–759px móvil normal (base) · ≥760px tableta/PC (ya existe arriba) */
+@media (max-width:359px){
+  :root{--ui-fs-xs:10.5px;--ui-fs-sm:11.5px;--ui-sp-3:6px;--ui-sp-4:8px;--ui-touch:42px}
+}
+@media (min-width:760px){
+  :root{--ui-fs-sm:13px;--ui-fs-md:14px;--ui-sp-4:14px}
+}
+
+/* Texto */
+.ui-title{font-size:var(--ui-fs-lg);font-weight:var(--ui-fw-black);color:var(--ui-gold);line-height:var(--ui-lh)}
+.ui-text{font-size:var(--ui-fs-md);font-weight:var(--ui-fw-normal);color:var(--ui-text);line-height:var(--ui-lh)}
+.ui-sub{font-size:var(--ui-fs-sm);font-weight:var(--ui-fw-bold);color:var(--ui-text-dim);line-height:var(--ui-lh)}
+.ui-num{font-variant-numeric:tabular-nums;font-weight:var(--ui-fw-black)}
+.ui-ellipsis{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+
+/* Panel (barras y tarjetas de HUD) */
+.ui-panel{background:var(--ui-grad-panel);border:var(--ui-bw) solid var(--ui-line-soft);border-radius:var(--ui-r-md);box-shadow:var(--ui-shadow-1);padding:var(--ui-sp-3)}
+.ui-panel.gold{border-color:var(--ui-line)}
+.ui-panel.glass{background:rgba(10,18,32,.9)}
+
+/* Botones táctiles */
+.ui-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--ui-sp-2);min-height:var(--ui-touch-sm);padding:var(--ui-sp-2) var(--ui-sp-4);border-radius:var(--ui-r-md);border:var(--ui-bw) solid var(--ui-line-soft);background:var(--ui-grad-panel);color:var(--ui-text);font-size:var(--ui-fs-sm);font-weight:var(--ui-fw-black);box-shadow:0 3px 0 var(--ui-bg-0)}
+.ui-btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ui-bg-0)}
+.ui-btn.gold{background:var(--ui-grad-gold);border-color:var(--ui-gold-hi);color:var(--ui-gold-ink);box-shadow:0 3px 0 #7b4a00}
+.ui-btn.icon{min-width:var(--ui-touch);min-height:var(--ui-touch);padding:0;border-radius:50%}
+.ui-btn[disabled],.ui-btn.off{opacity:.5;filter:saturate(.6);pointer-events:none}
+
+/* Chips (cifras compactas) e insignias */
+.ui-chip{display:inline-flex;align-items:center;gap:var(--ui-sp-1);padding:2px var(--ui-sp-3);border-radius:var(--ui-r-pill);border:var(--ui-bw) solid var(--ui-line);background:rgba(255,209,102,.12);color:var(--ui-gold);font-size:var(--ui-fs-xs);font-weight:var(--ui-fw-black);white-space:nowrap}
+.ui-badge{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;padding:0 4px;border-radius:var(--ui-r-pill);background:var(--ui-ok);color:#06210f;font-size:10px;font-weight:var(--ui-fw-black)}
+
+/* Barra de progreso */
+.ui-bar{height:6px;border-radius:var(--ui-r-pill);background:rgba(255,255,255,.12);overflow:hidden}
+.ui-bar>span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ui-gold),var(--ui-ok))}
+
+/* Ventana (modal/hoja): cabecera + cuerpo con scroll interno + pie. Se aplicará en V10 */
+.ui-window{display:flex;flex-direction:column;max-height:calc(100dvh - var(--ui-safe-t) - var(--ui-safe-b) - 24px);max-width:min(560px,100vw - 16px);background:var(--ui-grad-panel);border:var(--ui-bw-strong) solid var(--ui-line);border-radius:var(--ui-r-lg);box-shadow:var(--ui-shadow-3);overflow:hidden}
+.ui-window>.ui-win-head{display:flex;align-items:center;gap:var(--ui-sp-3);padding:var(--ui-sp-3) var(--ui-sp-4);background:var(--ui-grad-bar);border-bottom:var(--ui-bw) solid var(--ui-line)}
+.ui-window>.ui-win-body{flex:1;min-height:0;overflow:auto;padding:var(--ui-sp-4);-webkit-overflow-scrolling:touch}
+.ui-window>.ui-win-foot{padding:var(--ui-sp-3) var(--ui-sp-4) calc(var(--ui-sp-3) + var(--ui-safe-b));border-top:var(--ui-bw) solid var(--ui-line-soft)}
+
+/* Utilidades de áreas seguras y diseño */
+.ui-safe-top{padding-top:var(--ui-safe-t)}
+.ui-safe-bottom{padding-bottom:var(--ui-safe-b)}
+.ui-row{display:flex;align-items:center;gap:var(--ui-sp-3);min-width:0}
+.ui-col{display:flex;flex-direction:column;gap:var(--ui-sp-2);min-width:0}
+
+/* ───────── 1.11 · PERFIL DEL JUGADOR (V3 del rediseño de HUD) ─────────
+   QUÉ ES:        HUD superior izquierdo: avatar (#profileBtn), nombre (#topPlayerName), castillo (#topCastleLv), poder (#topPowerBtn), VIP (#topVipBtn, marcador «próximamente») y reloj (#peruClock).
+   ✏️ EDITAR:      Tamaños y colores aquí; los textos viven en UI_TEXT / game.js. Datos NO disponibles en el juego (nivel de jugador, EXP) no se muestran.
+   ↕️ MOVER:       Debe ir DESPUÉS de 1.2 y de las reglas .top-bar .pf-btn/.brand (última regla gana).
+   NO TOCAR:      Los ids de arriba ni la clase .brand (el toque x5 de Admin escucha .brand). */
+.top-bar .pf-btn{width:40px;height:40px;font-size:22px;margin-right:0;border:2px solid var(--ui-gold);box-shadow:0 0 0 2px rgba(8,13,24,.9),0 0 10px rgba(255,209,102,.45);flex:none}
+.top-bar .pf-hud{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-width:0;font-size:var(--ui-fs-sm);line-height:1.15}
+.pf-hud .pf-title-hid{display:none}   /* título del juego: oculto en el HUD, el nodo se conserva (UI_TEXT lo rellena) */
+.pf-hud .pf-row1,.pf-hud .pf-row2{display:flex;align-items:center;gap:var(--ui-sp-2);min-width:0;max-width:100%}
+.pf-hud .pf-name-top{font-size:var(--ui-fs-md);font-weight:var(--ui-fw-black);color:var(--ui-text);max-width:clamp(48px,calc(100vw - 372px),150px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.top-bar .pf-hud .brand-badge{font-size:var(--ui-fs-xs);padding:1px 6px;flex:none}
+.pf-hud .pw-chip{font-size:var(--ui-fs-xs);padding:1px 8px;flex:none}
+.pf-hud .pf-vip{flex:none;font-size:var(--ui-fs-xs);font-weight:var(--ui-fw-black);line-height:1.35;padding:1px 8px;border-radius:var(--ui-r-pill);border:var(--ui-bw) solid var(--ui-line);background:rgba(255,209,102,.14);color:var(--ui-gold);white-space:nowrap}
+.pf-hud .peru-clock{font-size:10.5px;opacity:.9}
+@media (min-width:760px){ .top-bar .pf-btn{width:46px;height:46px;font-size:25px} .pf-hud .pf-name-top{max-width:220px} }
+
+/* ───────── 1.12 · SERVIDOR Y MI CUENTA (V4 del rediseño de HUD) ─────────
+   QUÉ ES:        Fila fina bajo la cabecera: chip de servidor (#serverChip) a la izquierda y botón «Mi cuenta» (de auth.js) a la derecha dentro de #accountSlot.
+   ✏️ EDITAR:      Tamaños/colores aquí. La altura de la fila es --ui-srv-h (también desplaza los avisos centrales fijos de abajo).
+   ↕️ MOVER:       auth.js inyecta su CSS al cargar (después de este <style>): por eso las reglas de Mi cuenta empiezan por #accountSlot (más específicas, ganan igual).
+   NO TOCAR:      Los ids #serverChip, #serverChipName, #serverBar, #accountSlot y los de auth.js (#cok-account-*). */
+:root{--ui-srv-h:32px}
+.srv-bar{position:relative;z-index:20;flex:none;height:var(--ui-srv-h);display:flex;align-items:center;justify-content:space-between;gap:var(--ui-sp-3);padding:0 var(--ui-sp-3);background:linear-gradient(180deg,#10192b,#0d1522);border-bottom:var(--ui-bw) solid var(--ui-line-soft)}
+.srv-chip{display:inline-flex;align-items:center;gap:var(--ui-sp-2);min-width:0;max-width:calc(100vw - 150px);height:26px;padding:0 var(--ui-sp-4);border-radius:var(--ui-r-pill);border:var(--ui-bw) solid var(--ui-line);background:rgba(255,209,102,.1);color:var(--ui-gold);font-size:var(--ui-fs-sm);font-weight:var(--ui-fw-black);white-space:nowrap}
+.srv-chip #serverChipName{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.srv-chip .srv-caret{opacity:.7;font-size:10px}
+.srv-account{position:relative;flex:none;display:flex;align-items:center}
+#accountSlot #cok-account-control{position:relative;right:auto;top:auto;z-index:1}
+#accountSlot #cok-account-toggle{height:26px;padding:0 var(--ui-sp-4);border-radius:var(--ui-r-pill);background:var(--ui-bg-2);border:var(--ui-bw) solid var(--ui-line);color:var(--ui-text);font-size:var(--ui-fs-sm);font-weight:var(--ui-fw-black);white-space:nowrap}
+#accountSlot #cok-account-panel{top:32px;right:0;z-index:30;max-width:calc(100vw - 16px)}
+/* Avisos centrales que ya estaban fijos en píxeles: bajan la altura de la nueva fila para no quedar encima de ella */
+#shieldChip{top:calc(62px + var(--ui-srv-h))!important}
+#noLeaderChip{top:calc(92px + var(--ui-srv-h))}
+.tut-hint{top:calc(64px + env(safe-area-inset-top) + var(--ui-srv-h))}
+
+/* ───────── 1.13 · BARRA DE RECURSOS (V5 del rediseño de HUD) ─────────
+   QUÉ ES:        Dock inferior de recursos: fila de datos (#capText almacén, #troopsTotalText tropas, #powerText poder) y las 4 tarjetas .chip de #resGrid (🌾 comida, 🪵 madera, 🪨 piedra, 🪙 oro) con cantidad (.v), producción (.rate), capacidad (.capline) y barra (.bar).
+   ✏️ EDITAR:      Tamaños/colores aquí. Las tarjetas las crea renderHUD() una sola vez y luego solo actualiza textos (no cambiar esa estructura).
+   ↕️ MOVER:       Después de 1.4 (última regla gana). Los colores --rc repiten los de RES en index.html (Sección 3); si cambias uno, cambia el otro.
+   NO TOCAR:      Clases .chip .top .v .rate .capline .bar, .full y .over, ni los ids; el estado lleno (.full) y excedido (.over) conservan su aviso rojo. */
+.res-dock{padding:var(--ui-sp-2) var(--ui-sp-3) var(--ui-sp-2)}
+.res-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ui-sp-2);margin-bottom:var(--ui-sp-2);padding:0;font-size:var(--ui-fs-xs);font-weight:var(--ui-fw-bold)}
+.res-meta>span{display:flex;align-items:baseline;justify-content:center;gap:var(--ui-sp-1);min-width:0;padding:2px var(--ui-sp-2);border-radius:var(--ui-r-pill);background:rgba(255,255,255,.05);border:var(--ui-bw) solid var(--ui-line-soft);white-space:nowrap}
+.res-meta>span>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.res-meta>span>b{flex:none;font-variant-numeric:tabular-nums}
+.res-grid{gap:var(--ui-sp-2)}
+.res-grid .chip{min-width:0;overflow:hidden;padding:var(--ui-sp-2) var(--ui-sp-1) var(--ui-sp-1);border-radius:var(--ui-r-md);background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(0,0,0,.4));box-shadow:inset 0 2px 0 var(--rc,transparent)}
+.res-grid .chip[data-res="food"]{--rc:#5cd65c}
+.res-grid .chip[data-res="wood"]{--rc:#c98642}
+.res-grid .chip[data-res="stone"]{--rc:#94a3b8}
+.res-grid .chip[data-res="gold"]{--rc:#f5be3b}
+.res-grid .chip .top{min-width:0;gap:var(--ui-sp-1);font-size:var(--ui-fs-md)}
+.res-grid .chip .top>span:first-child{flex:none;font-size:15px;line-height:1}
+.res-grid .chip .v{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+.res-grid .chip .rate{font-size:var(--ui-fs-xs);font-weight:var(--ui-fw-bold);white-space:nowrap;font-variant-numeric:tabular-nums}
+.res-grid .chip .capline{font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.res-grid .chip .bar{height:4px;margin-top:var(--ui-sp-1)}
+@media (max-width:359px){
+  .res-dock{padding-left:var(--ui-sp-2);padding-right:var(--ui-sp-2)}
+  .res-meta{font-size:10.5px;gap:var(--ui-sp-1)}
+  .res-grid{gap:var(--ui-sp-1)}
+  .res-grid .chip .top{font-size:var(--ui-fs-sm)}
+  .res-grid .chip .top>span:first-child{font-size:13px}
+}
 </style>
 
 </head>
@@ -1336,9 +1482,12 @@ input,textarea{user-select:text;-webkit-user-select:text;touch-action:auto}
 <div id="app">
   <header class="top-bar">
     <button type="button" class="pf-btn" id="profileBtn" title="Perfil" onclick="openProfile()">👤</button>
-    <div class="brand" style="flex-direction:column;align-items:flex-start;gap:2px">
-      <div style="display:flex;align-items:center;gap:7px"><span data-t="game_title"></span><span class="brand-badge"><span data-t="castle_badge"></span><b id="topCastleLv">1</b></span></div>
-      <div style="display:flex;align-items:center;gap:6px"><span class="peru-clock" id="peruClock" data-t-title="clock_title">🇵🇪 --:--:--</span><button type="button" class="pw-chip" id="topPowerBtn" title="Poder total" onclick="openPowerBreakdown()">⚡ <b id="topPowerText">0</b></button></div>
+    <!-- V3 · PERFIL: avatar (#profileBtn) + .brand.pf-hud (nombre, nivel de castillo, poder, VIP, reloj). La clase .brand se conserva: el toque x5 de Admin escucha ese contenedor. -->
+    <div class="brand pf-hud">
+      <span class="pf-title-hid" data-t="game_title"></span>
+      <div class="pf-row1"><span class="pf-name-top" id="topPlayerName">—</span><span class="brand-badge"><span data-t="castle_badge"></span><b id="topCastleLv">1</b></span></div>
+      <div class="pf-row2"><button type="button" class="pw-chip" id="topPowerBtn" title="Poder total" onclick="openPowerBreakdown()">⚡ <b id="topPowerText">0</b></button><button type="button" class="pf-vip" id="topVipBtn" title="Sistema VIP (próximamente)" onclick="openVipSoon()">👑 VIP</button></div>
+      <span class="peru-clock" id="peruClock" data-t-title="clock_title">🇵🇪 --:--:--</span>
     </div>
     <div class="top-right">
       <button type="button" class="en-chip" id="energyChip" title="Energía" onclick="openSheet('energy')">⚡ <b id="topEnergy">200</b></button>
@@ -1348,6 +1497,12 @@ input,textarea{user-select:text;-webkit-user-select:text;touch-action:auto}
       <button type="button" class="shop-btn" id="openShopBtn" data-t="shop_btn"></button>
     </div>
   </header>
+
+  <!-- V4 · SERVIDOR Y MI CUENTA: fila fina bajo la cabecera. Izquierda: chip del servidor (#serverChip, abre «Próximamente»). Derecha: #accountSlot, donde se acomoda el botón «Mi cuenta» que crea auth.js (mismo elemento y mismos ids, solo cambia de sitio). -->
+  <div class="srv-bar" id="serverBar">
+    <button type="button" class="srv-chip" id="serverChip" title="Servidor" onclick="openServerSoon()">🌐 <span id="serverChipName">—</span> <span class="srv-caret">▾</span></button>
+    <div class="srv-account" id="accountSlot"></div>
+  </div>
 
   <main class="stage" id="stage">
     <aside class="queues-drawer collapsed" id="queuesDrawer">
@@ -3188,6 +3343,8 @@ function renderHUD(){
   const rates = getProdRates();
 
   $('#topCastleLv').textContent = castleLv;
+  { const _sn = $('#serverChipName'); if(_sn){ const nm = window.COKServerName || state.serverName || '—'; if(_sn._v !== nm){ _sn._v = nm; _sn.textContent = nm; } } }   // V4: servidor en el HUD
+  { const _pn = $('#topPlayerName'); if(_pn){ const nm = (state.player && state.player.name) || '—'; if(_pn._v !== nm){ _pn._v = nm; _pn.textContent = nm; _pn.title = nm; } } }   // V3: nombre del jugador en el HUD
   $('#topGems').textContent = fmtNum(state.gems);
   { const _en = $('#topEnergy'); if(_en) _en.textContent = getEnergy() + '/' + energyMax(); }
   $('#capText').textContent = `${fmtNum(cap)} máx`;
@@ -4908,6 +5065,26 @@ $('#guideBar').addEventListener('click', () => { if(typeof guideAction === 'func
       openSheet('admin');
     }
   });
+})();
+// V4: acomoda «Mi cuenta» (creado por auth.js, fixed arriba a la derecha) dentro de #accountSlot y guarda el nombre del servidor elegido.
+// No cambia ids ni eventos de auth.js: solo mueve el mismo nodo. Si algo falla, el botón queda donde auth.js lo puso.
+(function(){
+  const slot = document.getElementById('accountSlot');
+  function adopt(){
+    const el = document.getElementById('cok-account-control');
+    if(!el || !slot) return false;
+    if(el.parentNode !== slot) slot.appendChild(el);
+    return true;
+  }
+  if(!adopt() && slot && window.MutationObserver){
+    const mo = new MutationObserver(() => { if(adopt()) mo.disconnect(); });
+    mo.observe(document.body, {childList: true});
+  }
+  if(window.COKAuth && window.COKAuth.ready){
+    window.COKAuth.ready.then(sess => {
+      if(sess && sess.server && sess.server.name){ window.COKServerName = String(sess.server.name); if(typeof renderHUD === 'function') renderHUD(); }
+    }).catch(() => {});
+  }
 })();
 $('#drawerToggleBtn').addEventListener('click', toggleQueuesDrawer);
 window.throneDebug = {
