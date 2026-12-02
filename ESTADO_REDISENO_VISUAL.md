@@ -4,15 +4,35 @@
 > No refleja ni modifica el estado de los bloques técnicos R1–R6.
 
 ## Resumen
-- **Último subbloque completado:** V8 — Colas y actividades en curso
-- **Siguiente pendiente:** V9 — Accesos laterales
-- Subbloques: V1 [x] · V2 [x] · V3 [x] · V4 [x] · V5 [x] · V6 [x] · V7 [x] · V8 [x] · V9 [ ] · V10 [ ] · V11 [ ] · V12 [ ] · V13 [ ] · V14 [ ] · V15 [ ] · V16 [ ]
+- **Último subbloque completado:** V9 — Accesos laterales (+ ajustes pedidos por el dueño tras V9: chat en el HUD y 2 filas de obra)
+- **Siguiente pendiente:** V10 — Ventanas y paneles emergentes
+- Subbloques: V1 [x] · V2 [x] · V3 [x] · V4 [x] · V5 [x] · V6 [x] · V7 [x] · V8 [x] · V9 [x] · V10 [ ] · V11 [ ] · V12 [ ] · V13 [ ] · V14 [ ] · V15 [ ] · V16 [ ]
 
 ## Cambio extra pedido por el dueño (antes de V2): VIP «Próximamente»
 - Autorizado expresamente por el dueño; excepción a la regla 7 (no inventar elementos).
 - `game.js`: en `openProfile()` se añadió la fila «👑 VIP · Próximamente» y el botón «👑 Sistema VIP · Próximamente»; nueva función `openVipSoon()` (modal «¡Disponible próximamente!», botón Volver al perfil).
 - Es solo un marcador: sin niveles, sin estado, sin guardado, sin Supabase. Cuando el dueño defina cómo funciona VIP, se reemplaza `openVipSoon()`.
 - No se añadió chip VIP a la cabecera: ya está muy llena en móviles estrechos. V3 decidirá su sitio en el HUD del perfil.
+
+## Ajustes del dueño tras V9 (chat en el HUD y 2 filas de obra)
+- **Archivos modificados:** `index.html` y `game.js` (3 líneas: `postChat` acepta `tag` opcional, `sendChat` lo envía, `sanitizeSocial` lo normaliza). Sin SQL ni Supabase.
+- **Colas:** el panel muestra SIEMPRE las 2 filas de obra. Fila 1 libre → «toca para construir». Fila 2 bloqueada → «🔒 Fila de obra 2 · bloqueada · Castillo Nv.10 (n/10) + 2,000 💎 · toca para desbloquear» (llama a `unlockRow2()`, que ya valida requisitos y cobra). Pie: «Cola de construcción: usadas/2».
+- **Chat:** el botón 💬 del riel se ELIMINÓ (`#openChatBtn` ya no existe; ningún JS lo usaba). Nueva franja `#chatStrip` dentro del escenario, abajo, de lado a lado, fondo 100 % transparente (legibilidad con sombra de texto). Muestra las 2 últimas líneas mezclando Mundial y Gremio: `(Mundial) [TAG] nombre: mensaje` y `(Gremio) nombre: mensaje`. Icono 💬 con contador de mensajes sin leer (cuenta desde que se abrió el chat; no cuenta los propios). Tocarla abre la hoja de Chat existente (ahí se escribe y están las 3 pestañas).
+- **Ataques:** su texto NUNCA sale en la franja. Si llega un ataque nuevo, las 4 esquinas brillan en dorado 20 s (animación CSS: «L» con degradado metálico, resplandor que respira y chispa; sin sprites) y se apaga al abrir el chat. Al arrancar no brilla por ataques antiguos.
+- **Controles del mapa:** `.zoom-hud`, `#realmSwitchBtn` y el riel lateral suben `--chat-h` (50 px; 46 en ≤359 px) para no quedar bajo el chat. Con el tutorial activo la franja se oculta (`body.tut-lock`).
+- **LÍMITES (importantes):** (1) El chat Mundial/Gremio es SIMULADO en local (NPC de game.js): no hay chat multijugador real en Supabase; solo el feed de ataques está sincronizado (`sync.js`). Un chat en vivo entre jugadores necesita un bloque técnico nuevo con SQL (tabla + Realtime + RPC); no se hizo porque este plan visual no toca Supabase. (2) El TAG solo aparece en mensajes que traen `tag` (los tuyos con gremio); los NPC no lo tienen. (3) La franja queda sobre la barra guía y el HUD inferior comparte el fondo; la barra guía queda justo debajo del chat.
+- **Pruebas:** `node --check` OK; llaves CSS 962/962; sin IDs duplicados; prueba Node con DOM simulado de la franja (formato Mundial/Gremio, badge, brillo al llegar ataque, apagado al abrir chat): OK.
+- **No probado:** aspecto real en Android, legibilidad del texto sobre zonas claras del mapa, rendimiento de la animación, ni choque del chat con teclado virtual (la franja no tiene entrada de texto).
+
+## V9 — detalle (accesos laterales)
+- **Archivos modificados:** `index.html` únicamente (`game.js` idéntico). Sin SQL ni Supabase.
+- **Referencia:** riel vertical azul/dorado con Eventos, Misiones, Paquete, Gremio, Correo, En curso y flecha para contraer.
+- **Existentes reorganizados (mismos ids/eventos):** Misiones `#openQuestsBtn`, Correo `#openMailBtn` (antes «Buzón»), En curso `#openRallyBtn` (antes «🚩 Rally», mismo `openRally()`; ahora ⚔️), Chat `#openChatBtn`, Admin `#adminHudBtn` (solo `body.admin-on`), `#openBagsBtn` (sigue oculto).
+- **Creados (autorizado por el dueño, no existían):** Eventos `#openEventsBtn` y Paquete `#openPackBtn` → `openSideSoon()` («¡Disponible próximamente!»). Gremio `#openGuildBtn` → `openAlliance()` (existente), visible con castillo ≥ `CONFIG.allianceCastle` (`updateSideRail()` en `renderHUD`); su insignia `#guildHudBadge` copia la de `#alDot` de la nav.
+- **Sin choques:** botones de ancho fijo (58 px; 54 px en ≤359), icono 23 px + etiqueta de una línea con recorte «…», insignia dentro de la esquina del propio botón (antes sobresalía −5/−4 px), panel con alto máximo que deja libre la píldora de zoom y **scroll interno** si no caben todos (p. ej. teléfonos bajos). La flecha inferior (`toggleSideRail`) contrae el riel a una pastilla.
+- **Pruebas:** `node --check` OK; llaves CSS balanceadas; sin IDs duplicados; los 14 ids presentes una vez; Centrar sigue fuera del riel.
+- **No probado:** aspecto en Android real (320/360/412 px), scroll del riel con 8 botones, choque con el panel de colas en 320 px, ni con tutorial (el riel se oculta con `body.tut-lock` como antes).
+- **Nota:** el riel empieza abierto. El botón Chat se conservó (existe y funciona) aunque no sale en la imagen.
 
 ## V8 — detalle (colas y actividades en curso)
 - **Archivos modificados:** `index.html` únicamente. `game.js` idéntico al de V7 (comprobado con `cmp`). Sin SQL, sin Supabase.

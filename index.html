@@ -1522,6 +1522,80 @@ input,textarea{user-select:text;-webkit-user-select:text;touch-action:auto}
 .queues-drawer.collapsed .qd-chev{transform:rotate(0deg)}
 @media (max-width:359px){.queues-drawer{width:236px}.qd-row{grid-template-columns:42px 1fr 38px}.qd-thumb{width:42px;height:42px;font-size:21px}}
 @media (prefers-reduced-motion:reduce){.qd-pbar span,.qd-chev{transition:none}}
+
+/* ───────── 1.17 · ACCESOS LATERALES (V9 del rediseño de HUD) ─────────
+   QUÉ ES:       Riel vertical azul/dorado a la derecha (como la imagen de referencia). Cada acceso = icono + etiqueta debajo; la insignia va DENTRO de la esquina del botón para no chocar con el vecino.
+   EDITAR:       Tamaños aquí (--rail-w, --rail-item).
+   REEMPLAZAR:   Este bloque entero.
+   NO TOCAR:     ids y clases .side-btn / .dot (los usa el JS). */
+.right-hud{--rail-w:58px;--rail-item:50px;top:8px;right:8px;width:var(--rail-w);gap:0;align-items:stretch;padding:4px 3px 0;border:1.5px solid rgba(214,170,80,.6);border-radius:14px;background:linear-gradient(180deg,rgba(12,24,48,.94),rgba(8,16,34,.95));box-shadow:0 8px 22px rgba(0,0,0,.55);max-height:calc(100% - 76px);overflow:hidden}
+.rail-list{display:flex;flex-direction:column;gap:2px;overflow-y:auto;overflow-x:hidden;min-height:0;flex:1 1 auto;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-y}
+.rail-list::-webkit-scrollbar{display:none}
+.right-hud .side-btn{flex:none;width:100%;height:var(--rail-item);min-height:var(--rail-item);padding:3px 1px 2px;gap:1px;justify-content:center;border:0;border-radius:9px;background:transparent;box-shadow:none;overflow:hidden;color:#f3e3b3;font-size:10.5px;font-weight:700;line-height:1.1}
+.right-hud .side-btn>span:first-child{font-size:23px;line-height:1;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
+.right-hud .side-btn>span:nth-child(2){max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10.5px}
+.right-hud .side-btn:active{background:rgba(214,170,80,.18)}
+.right-hud .side-btn .dot{top:2px;right:3px;min-width:16px;height:16px;font-size:10px;background:#e23b3b;color:#fff;border:1px solid #fff4;z-index:1}
+.right-hud .rally-btn{background:transparent!important;border:0!important;color:#f3e3b3!important}
+.right-hud .rally-btn.hot{background:rgba(220,38,38,.28)!important}
+.right-hud .rally-btn .dot{background:#e23b3b;color:#fff}
+.rail-toggle{flex:none;width:100%;height:26px;padding:0;border:0;border-top:1px solid rgba(214,170,80,.25);background:transparent;color:#e9b949;font-size:16px;font-weight:900;display:flex;align-items:center;justify-content:center}
+.rail-toggle span{display:inline-block;transition:transform .2s}
+.right-hud.collapsed .rail-list{display:none}
+.right-hud.collapsed{padding-top:0}
+.right-hud.collapsed .rail-toggle{border-top:0}
+.right-hud.collapsed .rail-toggle span{transform:rotate(180deg)}
+.right-hud #openBagsBtn{display:none}
+@media (max-width:359px){.right-hud{--rail-w:54px;--rail-item:48px}.right-hud .side-btn>span:first-child{font-size:21px}}
+@media (prefers-reduced-motion:reduce){.rail-toggle span{transition:none}}
+
+/* ───────── 1.18 · CHAT EN EL HUD + FILAS DE OBRA (V10 del rediseño de HUD) ─────────
+   QUÉ ES:       Franja de chat transparente de lado a lado, pegada arriba del HUD inferior (dentro del escenario, abajo).
+                 Las esquinas brillan en dorado (animación CSS, sin imágenes) cuando llega un ataque nuevo.
+   EDITAR:       --chat-h (alto de la franja), colores de .cs-ch, duración en CHAT_STRIP_GLOW_MS (JS).
+   REEMPLAZAR:   Este bloque entero.
+   NO TOCAR:     ids chatStrip, chatStripLines, chatStripBadge. */
+:root{--chat-h:50px}
+.chat-strip{position:absolute;left:0;right:0;bottom:0;height:var(--chat-h);z-index:12;display:flex;align-items:center;gap:6px;padding:0 10px 0 6px;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cs-ico{position:relative;flex:none;width:38px;height:38px;display:flex;align-items:center;justify-content:center;font-size:25px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.9))}
+.cs-badge{display:none;position:absolute;top:-2px;right:-2px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:#e23b3b;color:#fff;border:1.5px solid #fff;font:900 10.5px/14px system-ui,sans-serif;font-style:normal;text-align:center;box-sizing:border-box}
+.cs-badge.show{display:block}
+.cs-lines{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px}
+.cs-l{font-size:13px;font-weight:600;line-height:1.3;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #000,0 0 3px #000,0 0 6px rgba(0,0,0,.7)}
+.cs-ch{font-weight:800}
+.cs-ch.world{color:#ff8a65}
+.cs-ch.guild{color:#7ee787}
+.cs-tag{color:#ffe08a;font-weight:700}
+.cs-nm{color:#dfe9ff;font-weight:700}
+.cs-tx{color:#fff}
+.cs-empty{color:#e5d3a0;font-weight:600}
+/* esquinas doradas animadas: 4 «L» con degradado metálico, resplandor que respira y una chispa que recorre cada brazo */
+.cs-corner{position:absolute;width:22px;height:22px;opacity:0;pointer-events:none;transition:opacity .5s ease;border:3px solid;border-image:linear-gradient(135deg,#fff6cf,#f2c14e 45%,#9a6a10) 1;filter:drop-shadow(0 0 5px rgba(255,200,70,.95))}
+.cs-corner::after{content:"";position:absolute;width:7px;height:7px;border-radius:50%;background:radial-gradient(circle,#fff 0,#ffe08a 45%,rgba(255,190,60,0) 72%);opacity:0}
+.cs-corner.tl{top:2px;left:2px;border-right:0;border-bottom:0}
+.cs-corner.tr{top:2px;right:2px;border-left:0;border-bottom:0}
+.cs-corner.bl{bottom:2px;left:2px;border-right:0;border-top:0}
+.cs-corner.br{bottom:2px;right:2px;border-left:0;border-top:0}
+.cs-corner.tl::after{top:-5px;left:-5px}
+.cs-corner.tr::after{top:-5px;right:-5px}
+.cs-corner.bl::after{bottom:-5px;left:-5px}
+.cs-corner.br::after{bottom:-5px;right:-5px}
+.chat-strip.glow .cs-corner{opacity:1;animation:csBreath 1.5s ease-in-out infinite}
+.chat-strip.glow .cs-corner.tr,.chat-strip.glow .cs-corner.bl{animation-delay:.75s}
+.chat-strip.glow .cs-corner::after{animation:csSpark 1.5s ease-in-out infinite}
+.chat-strip.glow .cs-corner.tr::after,.chat-strip.glow .cs-corner.bl::after{animation-delay:.75s}
+@keyframes csBreath{0%,100%{filter:drop-shadow(0 0 3px rgba(255,200,70,.6));transform:scale(1)}50%{filter:drop-shadow(0 0 9px rgba(255,214,90,1));transform:scale(1.07)}}
+@keyframes csSpark{0%{opacity:0;transform:scale(.4)}35%{opacity:1;transform:scale(1.2)}100%{opacity:0;transform:scale(.5)}}
+body.tut-lock .chat-strip{display:none!important}
+/* los controles del mapa suben para no quedar debajo del chat */
+.stage .zoom-hud{bottom:calc(8px + var(--chat-h))}
+.stage .realm-switch-btn{bottom:calc(8px + var(--chat-h))}
+.right-hud{max-height:calc(100% - 76px - var(--chat-h))}
+/* filas de obra libres / bloqueadas del panel de colas */
+.qd-free.locked{border-style:solid;border-color:rgba(233,185,73,.55);background:rgba(233,185,73,.08);color:#f3e3b3}
+.qd-free small{display:block;margin-top:2px;font-size:10.5px;font-weight:600;color:#cfd8ea;white-space:normal;line-height:1.25}
+@media (max-width:359px){.cs-l{font-size:12px}:root{--chat-h:46px}}
+@media (prefers-reduced-motion:reduce){.chat-strip.glow .cs-corner,.chat-strip.glow .cs-corner::after{animation:none}}
 </style>
 
 </head>
@@ -1569,25 +1643,42 @@ input,textarea{user-select:text;-webkit-user-select:text;touch-action:auto}
     </aside>
 
     <div id="kingBanner" onclick="openKingMessage()"></div>
-    <div class="right-hud">
+    <!-- V10: CHAT EN VIVO sobre el HUD de abajo. Transparente, de lado a lado. Toca para abrir la hoja de Chat (escribir). Ataques NO se muestra: solo hace brillar las esquinas en dorado. -->
+    <div class="chat-strip" id="chatStrip" role="button" aria-label="Abrir chat" onclick="openSheet('chat')">
+      <span class="cs-corner tl"></span><span class="cs-corner tr"></span><span class="cs-corner bl"></span><span class="cs-corner br"></span>
+      <div class="cs-ico"><span>💬</span><i class="cs-badge" id="chatStripBadge"></i></div>
+      <div class="cs-lines" id="chatStripLines"></div>
+    </div>
+    <div class="right-hud" id="sideRail">
+      <!-- V9: Eventos y Paquete NO existían: se crearon como marcador «Próximamente» (autorizado por el dueño). Gremio abre openAlliance() (mismo destino que la nav). -->
+      <div class="rail-list" id="sideRailList">
+      <button type="button" class="side-btn" id="openEventsBtn" title="Eventos" onclick="openSideSoon('🎪','Eventos','Aquí verás los eventos del reino y sus recompensas.')">
+        <span>🎪</span>
+        <span>Eventos</span>
+      </button>
       <button type="button" class="side-btn" id="openQuestsBtn" title="Misiones" onclick="openSheet('quests')">
         <span>📜</span>
         <span>Misiones</span>
         <span class="dot" id="questHudBadge">0</span>
       </button>
-      <button type="button" class="side-btn" id="openMailBtn" title="Buzón" onclick="openSheet('mail')">
+      <button type="button" class="side-btn" id="openPackBtn" title="Paquete" onclick="openSideSoon('🎁','Paquetes','Aquí encontrarás ofertas y paquetes especiales.')">
+        <span>🎁</span>
+        <span>Paquete</span>
+      </button>
+      <button type="button" class="side-btn" id="openGuildBtn" title="Gremio" onclick="openAlliance()" style="display:none">
+        <span>🛡️</span>
+        <span>Gremio</span>
+        <span class="dot" id="guildHudBadge">0</span>
+      </button>
+      <button type="button" class="side-btn" id="openMailBtn" title="Correo" onclick="openSheet('mail')">
         <span>✉️</span>
-        <span>Buzón</span>
+        <span>Correo</span>
         <span class="dot" id="mailHudBadge">0</span>
       </button>
-      <button type="button" class="side-btn rally-btn" id="openRallyBtn" title="Agrupación (Rally)" onclick="openRally()">
-        <span>🚩</span>
-        <span>Rally</span>
+      <button type="button" class="side-btn rally-btn" id="openRallyBtn" title="En curso · Agrupaciones (Rally)" onclick="openRally()">
+        <span>⚔️</span>
+        <span>En curso</span>
         <span class="dot" id="rallyHudBadge">0</span>
-      </button>
-      <button type="button" class="side-btn" id="openChatBtn" title="Chat" onclick="openSheet('chat')">
-        <span>💬</span>
-        <span>Chat</span>
       </button>
       <button type="button" class="side-btn" id="adminHudBtn" title="Admin" onclick="openSheet('admin')">
         <span>🛠️</span>
@@ -1597,7 +1688,10 @@ input,textarea{user-select:text;-webkit-user-select:text;touch-action:auto}
         <span>🎒</span>
         <span data-t="deposit_btn"></span>
       </button>
+      </div>
+      <button type="button" class="rail-toggle" id="sideRailToggle" title="Mostrar u ocultar accesos" aria-label="Mostrar u ocultar accesos" onclick="toggleSideRail()"><span>⌃</span></button>
     </div>
+
 
     
     <div class="zoom-hud">
@@ -3258,6 +3352,69 @@ function renderRealmTileSheet(idx){
 
 
 
+/* ┌─ GUÍA · CHAT EN EL HUD (V10)
+   │ QUÉ ES:       Franja transparente sobre el HUD inferior con los 2 últimos mensajes de Mundial/Gremio.
+   │               Mundial: (Mundial) [TAG] nombre: mensaje · Gremio: (Gremio) nombre: mensaje.
+   │               Ataques: NO muestra texto; si llega un ataque nuevo hace brillar 20 s las 4 esquinas en dorado.
+   │ ✏️ EDITAR:     Textos de las etiquetas y la duración del brillo (CHAT_STRIP_GLOW_MS); estilo en CSS «1.18».
+   │ 🔁 REEMPLAZAR: updateChatStrip() por otra que escriba en #chatStripLines.
+   │ ⛔ NO TOCAR:   chatList/postChat/state.chat* (game.js) y los ids chatStrip*; escribir se hace en la hoja de Chat.
+   └────────────────────────────────────────────────────────── */
+const CHAT_STRIP_GLOW_MS = 20000;
+const chatStripSt = {seen:null, atk:null, glowUntil:0, sig:''};
+function updateChatStrip(){
+  const box = $('#chatStripLines'); if(!box) return;
+  const list = chatList('world').map(m => ({m, ch:'world'}));
+  if(hasGuild()) chatList('guild').forEach(m => list.push({m, ch:'guild'}));
+  list.sort((x, y) => x.m.ts - y.m.ts);
+  const lastTs = list.length ? list[list.length - 1].m.ts : 0;
+  const st = chatStripSt, strip = $('#chatStrip');
+  // mensajes sin leer (desde que se abrió el chat por última vez; al arrancar empieza en 0)
+  if(st.seen === null || sheetMode === 'chat') st.seen = lastTs;
+  const me = ensurePlayerState().name;
+  const unread = list.filter(x => x.m.ts > st.seen && x.m.name !== me).length;
+  const badge = $('#chatStripBadge');
+  if(badge){ const t = unread > 0 ? String(Math.min(unread, 99)) : ''; if(badge._v !== t){ badge._v = t; badge.textContent = t; badge.classList.toggle('show', !!t); } }
+  // ataques: sin texto, solo brillo dorado en las esquinas
+  const atk = chatList('attack'), lastAtk = atk.length ? atk[atk.length - 1].id : '';
+  if(st.atk === null) st.atk = lastAtk;
+  else if(lastAtk !== st.atk){ st.atk = lastAtk; st.glowUntil = Date.now() + CHAT_STRIP_GLOW_MS; }
+  if(sheetMode === 'chat') st.glowUntil = 0;
+  const glow = Date.now() < st.glowUntil;
+  if(strip && strip._g !== glow){ strip._g = glow; strip.classList.toggle('glow', glow); }
+  // últimas 2 líneas (la más reciente abajo)
+  const last2 = list.slice(-2);
+  const sig = last2.map(x => x.ch + x.m.id).join('|');
+  if(sig === st.sig) return;
+  st.sig = sig;
+  box.innerHTML = last2.length ? last2.map(({m, ch}) => `<div class="cs-l"><b class="cs-ch ${ch}">${ch === 'guild' ? '(Gremio)' : '(Mundial)'}</b> ${ch === 'world' && m.tag ? `<span class="cs-tag">[${esc(m.tag)}]</span> ` : ''}<span class="cs-nm">${esc(m.name)}</span><span class="cs-tx">: ${esc(m.text)}</span></div>`).join('')
+    : '<div class="cs-l cs-empty">Chat · toca para escribir</div>';
+}
+
+/* ┌─ GUÍA · ACCESOS LATERALES (V9 del rediseño de HUD)
+   │ QUÉ ES:       Riel derecho: Eventos, Misiones, Paquete, Gremio, Correo, En curso (+ Admin si existe). El Chat ya NO es un botón: vive en la franja #chatStrip (V10).
+   │ ✏️ EDITAR:     Textos de openSideSoon(...) en el HTML (#openEventsBtn, #openPackBtn) y el CSS «1.17».
+   │ 🔁 REEMPLAZAR: openSideSoon por la pantalla real cuando exista (Eventos, Paquete).
+   │ ⛔ NO TOCAR:   ids openQuestsBtn, openMailBtn, openRallyBtn, adminHudBtn, openBagsBtn y los badges *HudBadge.
+   └────────────────────────────────────────────────────────── */
+function openSideSoon(ico, title, desc){
+  showModal(`<div style="text-align:center">
+    <div class="sum-bigico">${ico}</div>
+    <div style="font-size:16px;font-weight:900;margin:6px 0 4px">${esc(title)}</div>
+    <div style="font-size:12.5px;color:var(--gold);font-weight:900;margin-bottom:6px">¡Disponible próximamente!</div>
+    <div style="font-size:12.5px;color:var(--mute);line-height:1.35">${esc(desc)}</div>
+    <button type="button" class="btn" style="margin-top:12px" onclick="closeInfoModal()">Cerrar</button>
+  </div>`);
+}
+function toggleSideRail(){ const r = $('#sideRail'); if(r) r.classList.toggle('collapsed'); }
+function updateSideRail(){
+  const g = $('#openGuildBtn'); if(!g) return;
+  const show = getCastleLv() >= CONFIG.allianceCastle;
+  const d = show ? '' : 'none';
+  if(g.style.display !== d) g.style.display = d;
+  const src = document.getElementById('alDot'), b = $('#guildHudBadge');
+  if(b){ const t = src ? src.textContent : ''; if(b._v !== t){ b._v = t; b.textContent = t; b.classList.toggle('show', !!t); } }
+}
 /* ┌─ GUÍA · COLAS Y ACTIVIDADES (V8 del rediseño de HUD)
    │ QUÉ ES:       Panel superior izquierdo con las actividades EN CURSO: Construyendo, Entrenando, Investigando (y marchas).
    │ ✏️ EDITAR:     Textos de los títulos (qdRows) y el CSS «1.16 · COLAS Y ACTIVIDADES».
@@ -3287,12 +3444,14 @@ function renderQueuesDrawer(){
   const panel = $('#queuesPanelContent');
   if(!panel) return;
   const rows = qdRows();
-  const slots = state.row2Unlocked ? 2 : 1;
+  const slots = 2;   // V10: SIEMPRE 2 filas de obra; la 2.ª se desbloquea (Castillo Nv.10 + 2,000 💎)
   const used = (state.buildQueues || []).filter(Boolean).length;
   const marches = (state.marches || []).length;
-  const freeBuild = used < slots;
+  const bq = state.buildQueues || [];
+  const castleLv = getCastleLv();
+  const lock2 = !state.row2Unlocked;
   // estructura: solo cambia al empezar/terminar una actividad
-  const key = rows.map(r => r.k + '|' + r.name).join(';') + '#' + (freeBuild ? 1 : 0) + '#' + marches;
+  const key = rows.map(r => r.k + '|' + r.name).join(';') + '#' + (bq[0] ? 1 : 0) + (bq[1] ? 1 : 0) + (lock2 ? 'L' + castleLv : 'U') + '#' + marches;
   if(panel._qk !== key){
     panel._qk = key;
     panel.innerHTML = rows.map(r => `
@@ -3306,8 +3465,9 @@ function renderQueuesDrawer(){
         </div>
         <button type="button" class="qd-speed" onclick="${r.go}" aria-label="Acelerar">»</button>
       </div>`).join('')
-      + (rows.length === 0 ? `<div class="qd-row idle"><div class="qd-info"><div class="qd-t2">Sin actividades en curso</div></div></div>` : '')
-      + (freeBuild ? `<button type="button" class="qd-free" onclick="openSheet('build')">🏗️ Constructor libre · toca para construir</button>` : '')
+      + (!bq[0] ? `<button type="button" class="qd-free" onclick="openSheet('build')">🏗️ Fila de obra 1 · libre · toca para construir</button>` : '')
+      + (lock2 ? `<button type="button" class="qd-free locked" onclick="unlockRow2()">🔒 Fila de obra 2 · bloqueada<small>Castillo Nv.10 (${castleLv}/10) + 2,000 💎 · toca para desbloquear</small></button>`
+               : (!bq[1] ? `<button type="button" class="qd-free" onclick="openSheet('build')">🏗️ Fila de obra 2 · libre · toca para construir</button>` : ''))
       + (marches > 0 ? `<button type="button" class="qd-free" onclick="openSheet('combat')">🚩 Marchas en el mundo: ${marches}/${MARCH_SLOTS}</button>` : '');
   }
   rows.forEach(r => {
@@ -3423,6 +3583,8 @@ function renderHUD(){
   });
 
   renderQueuesDrawer();
+  updateSideRail();   // V9
+  updateChatStrip();  // V10
 
   const allQ = [...QUESTS.main, ...QUESTS.daily, ...QUESTS.weekly];
   const readyCount = allQ.filter(isQuestReady).length;

@@ -823,9 +823,10 @@ function chatChannel(id){ return CHAT_CHANNELS.find(c => c.id === id) || CHAT_CH
 function chatList(id){ const ch = chatChannel(id); if(!Array.isArray(state[ch.key])) state[ch.key] = []; return state[ch.key]; }
 function hasGuild(){ const g = state.guild || {}; return !!(g.name && g.name !== 'Sin gremio'); }
 function setChatTab(id){ chatUI.tab = chatChannel(id).id; renderChatSheet(true); }
-function postChat(name, text, sys, channel){
+function postChat(name, text, sys, channel, tag){   // V10: 5.º parámetro opcional = tag del gremio del autor (se ve en el chat del HUD)
   const list = chatList(channel || 'world');
   const m = {id:socialId('c'), ts:gameNow(), name:String(name), text:String(text), sys:!!sys};
+  if(tag) m.tag = String(tag).slice(0, 6);
   list.push(m); if(list.length > CHAT_MAX) list.shift();
   return m;
 }
@@ -850,7 +851,7 @@ function sendChat(){
   if(!ch.canWrite){ toast('🔒 El Chat de Ataques es de solo lectura: reacciona con 👍 o ✖'); return; }
   if(ch.id === 'guild' && !hasGuild()){ toast('🛡️ Únete a un gremio para usar este chat'); return; }
   const i = $('#chatIn'), t = i && i.value.trim(); if(!t) return;
-  postChat(realmPlayerProfile().name, t.slice(0, 140), false, ch.id);
+  postChat(realmPlayerProfile().name, t.slice(0, 140), false, ch.id, (state.guild && state.guild.tag) || '');
   i.value = ''; saveState(); renderChatSheet(true);
 }
 function joinDemoGuild(){
@@ -1168,7 +1169,7 @@ function sanitizeSocial(st){
     if(m.cat !== 'informe') m.sub = null;
   });
   CHAT_CHANNELS.forEach(ch => arr(ch.key).forEach(m => {
-    m.id = m.id ? String(m.id) : socialId('c'); m.ts = n(m.ts); m.name = String(m.name == null ? '' : m.name); m.text = String(m.text == null ? '' : m.text); m.sys = !!m.sys;
+    m.id = m.id ? String(m.id) : socialId('c'); m.ts = n(m.ts); m.name = String(m.name == null ? '' : m.name); m.text = String(m.text == null ? '' : m.text); m.sys = !!m.sys; m.tag = m.tag ? String(m.tag).slice(0, 6) : '';
     if(ch.id === 'attack'){ m.kind = 'attack'; m.mine = !!m.mine; m.likes = int(m.likes); m.xs = int(m.xs); if(m.react !== 'like' && m.react !== 'x') m.react = null; }
   }));
   st.rallies = arr('rallies').filter(r => Array.isArray(r.participants) && r.id).map(r => {
