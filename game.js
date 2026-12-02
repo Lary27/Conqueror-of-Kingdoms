@@ -2693,17 +2693,23 @@ function relocateCastleNextTo(targetIdx){
     toast('⚠️ No hay casilla libre pegada a ese castillo');
     return;
   }
-  const oldIdx = getMyRealmIndex();
-  const myCastleObj = {...state.realm[oldIdx]};
-  state.realm[oldIdx] = {r: state.realm[oldIdx].r, c: state.realm[oldIdx].c, kind:'empty'};
-  state.realm[spotIdx] = {...state.realm[spotIdx], ...myCastleObj, r: state.realm[spotIdx].r, c: state.realm[spotIdx].c};
-  state.relocateScrolls = Math.max(0, (state.relocateScrolls || 0) - 1);
-  saveState();
-  closeSheet();
-  renderMap();
-  renderHUD();
-  SoundEngine.initFromState();
-  toast(`📜 ¡${bldName('castle')} trasladado al lado de ${target.name}!`);
+  const applyMove = () => {   // aplica el traslado (después de que el servidor lo valide)
+    const oldIdx = getMyRealmIndex();
+    const myCastleObj = {...state.realm[oldIdx]};
+    state.realm[oldIdx] = {r: state.realm[oldIdx].r, c: state.realm[oldIdx].c, kind:'empty'};
+    state.realm[spotIdx] = {...state.realm[spotIdx], ...myCastleObj, r: state.realm[spotIdx].r, c: state.realm[spotIdx].c};
+    state.relocateScrolls = Math.max(0, (state.relocateScrolls || 0) - 1);
+    saveState();
+    closeSheet();
+    renderMap();
+    renderHUD();
+    SoundEngine.initFromState();
+    toast(`📜 ¡${bldName('castle')} trasladado al lado de ${target.name}!`);
+  };
+  if(typeof realmServerMove === 'function'){
+    const sp = state.realm[spotIdx];
+    realmServerMove(sp.r, sp.c).then(ok => ok ? applyMove() : toast('⚠️ El servidor no permite trasladar el castillo ahí'));
+  } else applyMove();
 }
 
 /* ┌─ GUÍA · Marchas y recolección
@@ -5001,6 +5007,7 @@ function assaultOutcomeLabel(o){ return {capture:'🟣 Captura', victory:'🟢 V
 function openAssaultModal(idx){
   ensureLeaderState(); ensureRealmState();
   const tile = state.realm[idx]; if(!tile || tile.kind !== 'enemy_castle') return toast('Selecciona un castillo enemigo');
+  if(typeof newbieShieldActive === 'function' && newbieShieldActive()) return toast('🛡️ Escudo de novato activo: no puedes atacar hasta que termine');
   const st = assaultStatus(tile), dp = npcCastlePower(tile), mine = getTotalPower();
   const opts = [50, 75, 100].map(p => { const r = resolveCastleBattle(mine * p / 100, dp); return `<button type="button" class="btn sm ${st.cd || !st.hasTroops ? 'dim' : (r.outcome === 'capture' ? 'gold' : '')}" style="margin-top:6px" onclick="startCastleAssault(${idx},${p})">⚔️ Enviar ${p}% · ${assaultOutcomeLabel(r.outcome)}<br><small>${fmtNum(mine * p / 100)} vs ${fmtNum(dp)} · ratio ${r.ratio.toFixed(2)}</small></button>`; }).join('');
   showModal(`<div style="text-align:center"><div style="font-size:17px;font-weight:900">🏴 Asaltar ${esc(tile.name)}</div>
@@ -5013,6 +5020,7 @@ function openAssaultModal(idx){
 function startCastleAssault(idx, pct){
   ensureLeaderState(); ensureRealmState();
   const tile = state.realm[idx]; if(!tile || tile.kind !== 'enemy_castle') return;
+  if(typeof newbieShieldActive === 'function' && newbieShieldActive()) return toast('🛡️ Escudo de novato activo: no puedes atacar hasta que termine');
   const st = assaultStatus(tile);
   if(st.cd) return toast('⏳ Sus defensas se están recuperando');
   if(!st.hasTroops) return toast('🪖 No tienes tropas');
@@ -5043,6 +5051,7 @@ function startCastleAssault(idx, pct){
 function raidActive(){ return getCastleLv() >= PRISON_CFG.raidMinCastle && !!ensureLeaderState(); }
 function tickRaids(){
   if(!state.realm || !raidActive()) return;
+  if(typeof newbieShieldActive === 'function' && newbieShieldActive()) return;   // escudo de novato: sin incursiones
   const R = state.npcRaid, now = Date.now();
   if(!R.next){ R.next = now + PRISON_CFG.raidFirstDelaySec * 1000; return; }
   if(now < R.next || now < R.shield) return;

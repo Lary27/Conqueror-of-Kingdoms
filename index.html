@@ -5112,6 +5112,7 @@ toast = function(msg){
 <script src="alliance.js"></script>
 <!-- GUÍA · sync.js: sincroniza Líder/Prisión y el Chat de Ataques con Supabase (tablas leader_events, player_leaders, attack_feed). Después de alliance.js y antes del boot. -->
 <script src="sync.js"></script>
+<script src="realm.js"></script>
 <script>
 
 /* ╔══════════════════════════════════════════════════════════════════════╗
@@ -5183,6 +5184,7 @@ function advanceSimulation(dt, combatDt = dt){
   try {
     if (!window.COKAuth || !window.COKAuth.ready) throw new Error('No se pudo cargar el sistema de cuentas. Comprueba que auth.js esté publicado junto a index.html.');
     await window.COKAuth.ready;
+    if (typeof realmOnlineInit === 'function') await realmOnlineInit();   // R1: casilla del reino + escudo de novato (servidor)
   } catch (error) {
     console.error('COK auth boot:', error);
     const gate = document.getElementById('cok-auth-message');

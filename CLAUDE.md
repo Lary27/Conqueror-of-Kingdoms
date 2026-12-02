@@ -20,7 +20,8 @@ El dueño NO es programador: Claude es el experto. Hablar en español, claro, pa
 - `auth.js`: login, selector de servidor. Expone `window.COKAuth = {client, ready}`.
 - `alliance.js`: sistema de alianzas/gremios (RPC de Supabase).
 - `sync.js`: sincroniza eventos de líder y feed de ataques con Supabase.
-- `supabase_multiplayer_fase1.sql`, `supabase_alianzas.sql`, `supabase_prision.sql`: SQL ya aplicado (respaldo, idempotente).
+- `realm.js`: reino online R1: casilla asignada por el servidor + escudo de novato 3 días (hora del servidor).
+- `supabase_multiplayer_fase1.sql`, `supabase_alianzas.sql`, `supabase_prision.sql`, `supabase_reino_r1.sql`: SQL ya aplicado (respaldo, idempotente).
 
 ## Reglas técnicas importantes
 - Scripts clásicos (variables globales). Orden de carga: catálogos → supabase-js (CDN) → game.js → render/controles → map.js → auth.js → alliance.js → sync.js → arranque (espera `window.COKAuth.ready`).
@@ -45,7 +46,7 @@ El dueño NO es programador: Claude es el experto. Hablar en español, claro, pa
 ## PLAN DE BLOQUES (el dueño puede añadir bloques aquí; Claude los sigue en orden)
 Estado: [ ] pendiente · [x] hecho
 
-- [ ] **R1 Castillos y escudo**: tabla `realm_castles` (server, user, fila, columna, nombre, nivel, poder, alianza, shield_until, last_seen); asignación de casilla libre por el servidor (RPC); escudo de novato 3 días con hora del servidor (no atacar ni ser atacado). Mapa que crece al llenarse; casilla liberada tras 30 días inactivo.
+- [x] **R1 Castillos y escudo** (HECHO: tabla realm_castles, RPC realm_claim_castle/realm_touch_castle/realm_move_castle, realm.js; mapa fijo 57×57, zonas Nv.1→Nv.2, separación 3 casillas; la ampliación del mapa queda para cuando se llene): tabla `realm_castles` (server, user, fila, columna, nombre, nivel, poder, alianza, shield_until, last_seen); asignación de casilla libre por el servidor (RPC); escudo de novato 3 días con hora del servidor (no atacar ni ser atacado). Mapa que crece al llenarse; casilla liberada tras 30 días inactivo.
 - [ ] **R2 Jugadores en el mapa**: mostrar castillos reales con Realtime (nombre, nivel, alianza, icono de escudo).
 - [ ] **R3 Ataques validados**: asaltos entre jugadores validados por el servidor (escudo, cooldowns, resultado), reutilizando prisión y héroe líder.
 - [ ] **R4 Anti-trampa**: mover diamantes, tropas y edificios al servidor, en partes pequeñas.
