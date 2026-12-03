@@ -651,7 +651,6 @@ window.addEventListener('pointerup', () => {
   setTimeout(() => { wasDragging = false; }, 40);
 });
 
-$('#centerCastleBtn').addEventListener('click', () => { centerOnCastle(); toast(('🎯 Centrado en el ' + bldName('castle'))); });
 $('#realmSwitchBtn').addEventListener('click', toggleMapView);
 $('#map').addEventListener('click', onRealmMapClick);   // un único listener: la casilla tocada se calcula por posición
 window.addEventListener('resize', () => { applyCam(); schedulePaintFix(); });
@@ -687,12 +686,8 @@ vpEl.addEventListener('touchend', (e) => {
   }
 }, {passive:true});
 
-const _zIn = document.getElementById('zoomInBtn');
-const _zOut = document.getElementById('zoomOutBtn');
-const _zRst = document.getElementById('zoomResetBtn');
-if(_zIn) _zIn.addEventListener('click', () => setZoomFactor(userZoom * 1.2, window.innerWidth/2, window.innerHeight/2));
-if(_zOut) _zOut.addEventListener('click', () => setZoomFactor(userZoom / 1.2, window.innerWidth/2, window.innerHeight/2));
-if(_zRst) _zRst.addEventListener('click', () => { userZoom = 1; centerOnCastle(); });
+// V16b: sin botones de zoom. Acercar/alejar = pellizco con dos dedos (arriba) o rueda del ratón en PC.
+vpEl.addEventListener('wheel', (e) => { if(isTutLocked()) return; e.preventDefault(); setZoomFactor(userZoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX, e.clientY); schedulePaintFix(); }, {passive:false});
 
 requestAnimationFrame(visualLoop);
 
@@ -702,5 +697,5 @@ requestAnimationFrame(visualLoop);
    │ ⛔ NO TOCAR:   El nombre de los eventos (los emite game.js).
    └────────────────────────────────────────────────────────── */
 if(typeof GameHooks !== 'undefined'){
-  GameHooks.on('onEnergyChange', () => { const el = document.getElementById('topEnergy'); if(el && typeof energyMax === 'function') el.textContent = getEnergy() + '/' + energyMax(); });
+  GameHooks.on('onEnergyChange', () => { const el = document.getElementById('topEnergy'); if(el && typeof energyMax === 'function'){ el.textContent = getEnergy(); const ec = document.getElementById('energyChip'); if(ec) ec.title = 'Energía ' + getEnergy() + '/' + energyMax(); } });
 }

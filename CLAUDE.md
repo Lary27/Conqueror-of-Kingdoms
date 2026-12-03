@@ -180,8 +180,11 @@ Ordenar y modernizar la interfaz de Conqueror of Kingdoms para teléfonos Androi
 - [x] V12 Tutorial de la Princesa Jess (dic 2026, Claude)
 - [x] V13 Notificaciones, cofres e indicadores (dic 2026, Claude)
 - [x] V14 Adaptación a Android vertical (dic 2026, Claude)
-- [ ] V15 Integración entre módulos ← **SIGUIENTE**
-- [ ] V16 Auditoría y paquete final
+- [x] V15 Integración entre módulos (dic 2026, Claude)
+- [x] V15b Elementos de la imagen de referencia con «Próximamente» (dic 2026, Claude; autorizado por el dueño)
+- [x] V15c Recursos arriba, nivel del castillo en el avatar y limpieza de la parte baja (dic 2026, Claude)
+- [x] V15d Cabecera nueva, Aventura en la barra y limpieza real de HUD (dic 2026, Claude)
+- [x] V16 Auditoría y paquete final (dic 2026, Claude) — plan visual completo
 
 ## Cola independiente de subbloques visuales
 

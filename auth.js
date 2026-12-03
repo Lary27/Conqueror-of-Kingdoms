@@ -32,10 +32,6 @@
     #cok-auth-card label{display:block;font-size:12px;color:#cbd5d1;margin:12px 0 5px}#cok-auth-card input,#cok-auth-card select{box-sizing:border-box;width:100%;padding:12px;border-radius:9px;border:1px solid #52625b;background:#0b1210;color:#fff;font:inherit}
     #cok-auth-card button{width:100%;padding:12px;border:0;border-radius:9px;background:#16804f;color:white;font-weight:700;margin-top:10px;font:inherit;cursor:pointer}#cok-auth-card button.alt{background:#26342f;border:1px solid #52625b}#cok-auth-card button:disabled{opacity:.5}
     #cok-auth-message{min-height:38px;margin-top:10px;color:#fcd34d;font-size:12px;white-space:pre-wrap;text-align:center}#cok-auth-switch{color:#a7d7bd;text-decoration:underline;background:none!important;padding:4px!important}
-    #cok-account-control{position:fixed;right:12px;top:12px;z-index:1000000;font:13px system-ui,sans-serif;color:#fff}
-    #cok-account-toggle{background:#182720;color:#fff;border:1px solid #84958b;border-radius:10px;padding:9px 12px;font-weight:700;cursor:pointer}
-    #cok-account-panel{display:none;position:absolute;right:0;top:44px;width:230px;background:#111b19;border:1px solid #53635c;border-radius:12px;padding:12px;box-shadow:0 10px 30px #000b}
-    #cok-account-panel.open{display:block}#cok-account-panel strong{display:block;overflow-wrap:anywhere;margin-bottom:5px}#cok-account-panel small{color:#b8c4be}#cok-account-panel button{width:100%;padding:9px;margin-top:8px;border:1px solid #52625b;border-radius:8px;background:#26342f;color:#fff;cursor:pointer}
   `;
   document.head.appendChild(style);
 
@@ -97,13 +93,10 @@
     window.location.replace(redirectUrl());
   }
 
+  // V16b: ya no se crea el botón flotante «Mi cuenta»; se deja la información y la acción de salir para que el apartado «Más» del juego las muestre.
   function mountAccountMenu(user,displayName,server) {
-    const root=document.createElement('div'); root.id='cok-account-control';
-    root.innerHTML=`<button id="cok-account-toggle" type="button">☰ Mi cuenta</button><div id="cok-account-panel"><strong>${safeText(displayName)}</strong><small>${safeText(user.email)}<br>${safeText(server.name)}</small><button id="cok-account-change" type="button">Cambiar cuenta</button><button id="cok-account-logout" type="button">Cerrar sesión</button></div>`;
-    document.body.appendChild(root);
-    $('cok-account-toggle').addEventListener('click',()=> $('cok-account-panel').classList.toggle('open'));
-    $('cok-account-change').addEventListener('click',signOutAndReload);
-    $('cok-account-logout').addEventListener('click',signOutAndReload);
+    window.COKAuth = window.COKAuth || {};
+    window.COKAuth.account = {name:displayName, email:user.email || '', server:server.name || '', signOut:signOutAndReload};
   }
 
   $('cok-auth-switch').addEventListener('click',()=>{
@@ -164,5 +157,5 @@
     } catch(e) { msg(e.message || 'No se pudo comprobar la sesión.'); }
   })();
 
-  window.COKAuth={client:sb,ready};
+  window.COKAuth=Object.assign(window.COKAuth||{},{client:sb,ready});
 })();

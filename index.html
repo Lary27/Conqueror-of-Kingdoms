@@ -42,8 +42,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* ───────── 1.2 · Barra superior (marca, diamantes, tienda, sonido) ───────── */
 .top-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:linear-gradient(180deg,#1a2742,#10192b);padding:7px 10px;border-bottom:2px solid #080d18;z-index:10}
 .brand{display:flex;align-items:center;gap:7px;font-weight:900;font-size:13px}
-.brand-badge{background:rgba(255,209,102,.15);border:1px solid rgba(255,209,102,.45);color:var(--gold);padding:2px 7px;border-radius:8px;font-size:11px}
-.top-right{display:flex;align-items:center;gap:6px}
+
+
 .gem-pill{display:flex;align-items:center;gap:4px;background:rgba(92,225,230,.15);border:1px solid rgba(92,225,230,.45);color:var(--gem);padding:4px 9px;border-radius:99px;font-size:12px;font-weight:900}
 .gem-pill b{color:#fff}
 .en-chip{background:rgba(250,204,21,.14);border:1px solid rgba(250,204,21,.5);color:#facc15;padding:4px 9px;border-radius:99px;font-size:12px;font-weight:800;display:flex;align-items:center;gap:4px}
@@ -257,8 +257,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* ───────── 1.4 · Dock inferior: recursos y navegación ───────── */
 .bottom-dock{background:linear-gradient(180deg,#142038,#0c1322);border-top:2px solid #080d18;z-index:10;padding-bottom:env(safe-area-inset-bottom)}
 .res-dock{padding:6px 8px 5px;border-bottom:1px solid rgba(255,255,255,.08)}
-.res-meta{display:flex;justify-content:space-between;font-size:10.5px;color:var(--mute);margin-bottom:4px;padding:0 2px}
-.res-meta b{color:var(--gold)}
+
+
 .res-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
 .chip{background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);border-radius:9px;padding:4px;text-align:center;line-height:1.15}
 .chip .top{display:flex;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:900}
@@ -580,8 +580,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 }
 
 
-.zoom-hud{position:absolute;right:8px;bottom:56px;z-index:10;display:flex;flex-direction:column;gap:5px}
-.zoom-btn{width:34px;height:34px;border-radius:10px;background:rgba(15,25,45,.92);border:1px solid rgba(255,255,255,.18);color:var(--gold);font-size:16px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 10px rgba(0,0,0,.4)}
+
+
 
 .cell.env-road{
   background:transparent !important;
@@ -891,7 +891,7 @@ button:focus-visible{
 }
 
 /* === Mejoras v2: guía, depósito de bolsas, entrenamiento por tipo === */
-.guide-bar{padding:7px 10px;background:linear-gradient(90deg,rgba(91,140,255,.28),rgba(91,140,255,.1));border-top:1px solid rgba(91,140,255,.5);font-size:12px;font-weight:800;text-align:center;color:#dbe6ff;z-index:9;cursor:pointer;line-height:1.25}
+
 .chip.full{border-color:rgba(255,107,107,.7);animation:fullPulse 1.2s ease-in-out infinite}
 .chip.full .rate{color:#ff8a8a}
 @keyframes fullPulse{50%{box-shadow:0 0 8px rgba(255,107,107,.7)}}
@@ -1096,7 +1096,7 @@ body.speed100 .brand::after{content:"⏩ 100x";background:#ff6b6b;color:#fff;bor
 .tut-hint{position:absolute;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgba(0,0,0,.85);border:1px solid var(--gold);color:#fff;font-weight:800;font-size:12px;padding:6px 12px;border-radius:99px;white-space:nowrap}
 .cell.tut-target{outline:3px solid #ffd166;border-radius:12px;animation:tutPulse .9s infinite alternate;z-index:6}
 @keyframes tutPulse{to{filter:brightness(1.6)}}
-body.tut-lock .guide-bar,body.tut-lock .queues-drawer,body.tut-lock .right-hud,body.tut-lock .zoom-hud,body.tut-lock .realm-switch-btn{display:none!important}
+body.tut-lock .queues-drawer,body.tut-lock .right-hud,body.tut-lock .realm-switch-btn{display:none!important}
 body.tut-lock .top-bar{pointer-events:none}
 body.tut-lock .dual-action-row .btn.gem{display:none}
 body.tut-lock .dual-action-row{grid-template-columns:1fr}
@@ -1314,8 +1314,8 @@ input,textarea{user-select:text;-webkit-user-select:text;touch-action:auto}
 .top-bar{gap:4px;padding:6px 7px}
 .top-bar .pf-btn{width:38px;height:38px;font-size:20px;margin-right:2px}
 .top-bar .brand{font-size:12px;min-width:0}
-.top-bar .brand-badge{font-size:10px;padding:1px 5px}
-.top-bar .top-right{gap:4px}
+
+
 .top-bar .gem-pill{padding:3px 7px;font-size:11.5px}
 .top-bar .shop-btn{padding:4px 7px;font-size:11.5px}   /* los avisos se ven también sobre la pantalla «Ver» */
 
@@ -1410,7 +1410,7 @@ input,textarea{user-select:text;-webkit-user-select:text;touch-action:auto}
 .pf-hud .pf-title-hid{display:none}   /* título del juego: oculto en el HUD, el nodo se conserva (UI_TEXT lo rellena) */
 .pf-hud .pf-row1,.pf-hud .pf-row2{display:flex;align-items:center;gap:var(--ui-sp-2);min-width:0;max-width:100%}
 .pf-hud .pf-name-top{font-size:var(--ui-fs-md);font-weight:var(--ui-fw-black);color:var(--ui-text);max-width:clamp(48px,calc(100vw - 372px),150px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.top-bar .pf-hud .brand-badge{font-size:var(--ui-fs-xs);padding:1px 6px;flex:none}
+
 .pf-hud .pw-chip{font-size:var(--ui-fs-xs);padding:1px 8px;flex:none}
 .pf-hud .pf-vip{flex:none;font-size:var(--ui-fs-xs);font-weight:var(--ui-fw-black);line-height:1.35;padding:1px 8px;border-radius:var(--ui-r-pill);border:var(--ui-bw) solid var(--ui-line);background:rgba(255,209,102,.14);color:var(--ui-gold);white-space:nowrap}
 .pf-hud .peru-clock{font-size:10.5px;opacity:.9}
@@ -1421,15 +1421,12 @@ input,textarea{user-select:text;-webkit-user-select:text;touch-action:auto}
    ✏️ EDITAR:      Tamaños/colores aquí. La altura de la fila es --ui-srv-h (también desplaza los avisos centrales fijos de abajo).
    ↕️ MOVER:       auth.js inyecta su CSS al cargar (después de este <style>): por eso las reglas de Mi cuenta empiezan por #accountSlot (más específicas, ganan igual).
    NO TOCAR:      Los ids #serverChip, #serverChipName, #serverBar, #accountSlot y los de auth.js (#cok-account-*). */
-:root{--ui-srv-h:32px}
-.srv-bar{position:relative;z-index:20;flex:none;height:var(--ui-srv-h);display:flex;align-items:center;justify-content:space-between;gap:var(--ui-sp-3);padding:0 var(--ui-sp-3);background:linear-gradient(180deg,#10192b,#0d1522);border-bottom:var(--ui-bw) solid var(--ui-line-soft)}
+:root{--ui-srv-h:48px}
+
 .srv-chip{display:inline-flex;align-items:center;gap:var(--ui-sp-2);min-width:0;max-width:calc(100vw - 150px);height:26px;padding:0 var(--ui-sp-4);border-radius:var(--ui-r-pill);border:var(--ui-bw) solid var(--ui-line);background:rgba(255,209,102,.1);color:var(--ui-gold);font-size:var(--ui-fs-sm);font-weight:var(--ui-fw-black);white-space:nowrap}
 .srv-chip #serverChipName{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .srv-chip .srv-caret{opacity:.7;font-size:10px}
-.srv-account{position:relative;flex:none;display:flex;align-items:center}
-#accountSlot #cok-account-control{position:relative;right:auto;top:auto;z-index:1}
-#accountSlot #cok-account-toggle{height:26px;padding:0 var(--ui-sp-4);border-radius:var(--ui-r-pill);background:var(--ui-bg-2);border:var(--ui-bw) solid var(--ui-line);color:var(--ui-text);font-size:var(--ui-fs-sm);font-weight:var(--ui-fw-black);white-space:nowrap}
-#accountSlot #cok-account-panel{top:32px;right:0;z-index:30;max-width:calc(100vw - 16px)}
+
 /* Avisos centrales que ya estaban fijos en píxeles: bajan la altura de la nueva fila para no quedar encima de ella */
 #shieldChip{top:calc(62px + var(--ui-srv-h))!important}
 #noLeaderChip{top:calc(92px + var(--ui-srv-h))}
@@ -1441,10 +1438,10 @@ input,textarea{user-select:text;-webkit-user-select:text;touch-action:auto}
    ↕️ MOVER:       Después de 1.4 (última regla gana). Los colores --rc repiten los de RES en index.html (Sección 3); si cambias uno, cambia el otro.
    NO TOCAR:      Clases .chip .top .v .rate .capline .bar, .full y .over, ni los ids; el estado lleno (.full) y excedido (.over) conservan su aviso rojo. */
 .res-dock{padding:var(--ui-sp-2) var(--ui-sp-3) var(--ui-sp-2)}
-.res-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ui-sp-2);margin-bottom:var(--ui-sp-2);padding:0;font-size:var(--ui-fs-xs);font-weight:var(--ui-fw-bold)}
-.res-meta>span{display:flex;align-items:baseline;justify-content:center;gap:var(--ui-sp-1);min-width:0;padding:2px var(--ui-sp-2);border-radius:var(--ui-r-pill);background:rgba(255,255,255,.05);border:var(--ui-bw) solid var(--ui-line-soft);white-space:nowrap}
-.res-meta>span>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.res-meta>span>b{flex:none;font-variant-numeric:tabular-nums}
+
+
+
+
 .res-grid{gap:var(--ui-sp-2)}
 .res-grid .chip{min-width:0;overflow:hidden;padding:var(--ui-sp-2) var(--ui-sp-1) var(--ui-sp-1);border-radius:var(--ui-r-md);background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(0,0,0,.4));box-shadow:inset 0 2px 0 var(--rc,transparent)}
 .res-grid .chip[data-res="food"]{--rc:#5cd65c}
@@ -1459,7 +1456,7 @@ input,textarea{user-select:text;-webkit-user-select:text;touch-action:auto}
 .res-grid .chip .bar{height:4px;margin-top:var(--ui-sp-1)}
 @media (max-width:359px){
   .res-dock{padding-left:var(--ui-sp-2);padding-right:var(--ui-sp-2)}
-  .res-meta{font-size:10.5px;gap:var(--ui-sp-1)}
+  
   .res-grid{gap:var(--ui-sp-1)}
   .res-grid .chip .top{font-size:var(--ui-fs-sm)}
   .res-grid .chip .top>span:first-child{font-size:13px}
@@ -1476,22 +1473,22 @@ input,textarea{user-select:text;-webkit-user-select:text;touch-action:auto}
   radial-gradient(circle at 88% 12%,rgba(28,92,120,.2) 0%,transparent 40%),
   radial-gradient(circle at 50% 45%,#23422f 0%,#12241b 70%,#0b1410 100%)}
 .stage::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;box-shadow:inset 0 0 38px 6px rgba(4,9,14,.55)}
-.guide-bar{padding:4px var(--ui-sp-4);line-height:1.2}
+
 
 /* ───────── 1.15 · CONTROLES DEL MAPA (V7 del rediseño de HUD) ─────────
    QUÉ ES:        Grupo inferior del mapa: [🎯 Centrar][+][−][1x] en una píldora abajo a la derecha (.zoom-hud) y el botón Ciudad⇄Reino (#realmSwitchBtn) abajo a la izquierda. Antes eran 3 columnas verticales que competían con los botones de la derecha.
    ✏️ EDITAR:      Tamaños/posición aquí. Los eventos viven en map.js (zoomInBtn, zoomOutBtn, zoomResetBtn, centerCastleBtn, realmSwitchBtn): no cambian.
    ↕️ MOVER:       Después de 1.3, 1.9 y del bloque de zoom (última regla gana).
    NO TOCAR:      Los ids de los 5 botones ni el texto data-t del botón Centrar (se oculta solo visualmente). body.tut-lock sigue ocultando .zoom-hud y .realm-switch-btn. */
-.zoom-hud{flex-direction:row;align-items:center;gap:var(--ui-sp-2);right:max(8px,var(--ui-safe-r));bottom:8px;padding:var(--ui-sp-1);border-radius:var(--ui-r-lg);background:rgba(8,13,24,.82);border:var(--ui-bw) solid var(--ui-line);box-shadow:var(--ui-shadow-2)}
-.zoom-hud .zoom-btn,.zoom-hud .side-btn{width:var(--ui-touch);height:var(--ui-touch);min-width:0;padding:0;border-radius:var(--ui-r-md);flex:none;justify-content:center;font-size:var(--ui-fs-lg)}
-.zoom-hud .zoom-btn:active,.zoom-hud .side-btn:active{transform:scale(.94)}
-.zoom-hud .side-btn>span:first-child{font-size:20px;line-height:1}
-.zoom-hud .side-btn>span:not(:first-child){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}   /* etiqueta «Centrar» solo para lectores de pantalla; el icono 🎯 y el title la sustituyen */
+
+
+
+
+   /* etiqueta «Centrar» solo para lectores de pantalla; el icono 🎯 y el title la sustituyen */
 .realm-switch-btn{left:max(8px,var(--ui-safe-l));right:auto;bottom:8px;min-height:var(--ui-touch);padding:var(--ui-sp-2) var(--ui-sp-4);border-radius:var(--ui-r-lg);font-size:var(--ui-fs-sm)}
 @media (max-width:359px){
-  .zoom-hud{gap:var(--ui-sp-1)}
-  .zoom-hud .zoom-btn,.zoom-hud .side-btn{width:40px;height:40px}
+  
+  
   .realm-switch-btn{padding:var(--ui-sp-2) var(--ui-sp-3)}
 }
 
@@ -1588,7 +1585,7 @@ input,textarea{user-select:text;-webkit-user-select:text;touch-action:auto}
 @keyframes csSpark{0%{opacity:0;transform:scale(.4)}35%{opacity:1;transform:scale(1.2)}100%{opacity:0;transform:scale(.5)}}
 body.tut-lock .chat-strip{display:none!important}
 /* los controles del mapa suben para no quedar debajo del chat */
-.stage .zoom-hud{bottom:calc(8px + var(--chat-h))}
+
 .stage .realm-switch-btn{bottom:calc(8px + var(--chat-h))}
 .right-hud{max-height:calc(100% - 76px - var(--chat-h))}
 /* filas de obra libres / bloqueadas del panel de colas */
@@ -1700,24 +1697,22 @@ body.tut-lock #shieldChip,body.tut-lock #noLeaderChip,body.tut-lock #kingBanner{
    NO TOCAR:      El texto dentro del mapa (.slot-name, .rm-*): escala con el zoom del mapa y no se agranda aquí. */
 html,body{overscroll-behavior-y:none}   /* evita que «tirar hacia abajo» recargue el juego en Chrome/Android */
 .top-bar{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
-.srv-bar{padding-left:max(var(--ui-sp-3,8px),env(safe-area-inset-left));padding-right:max(var(--ui-sp-3,8px),env(safe-area-inset-right))}
-.top-bar .top-right{flex:none}
+
+
 .top-bar .pf-hud{flex:1 1 0}
-#audioToggleBtn,#tutorialHelpBtn{position:relative;min-width:32px;min-height:32px;display:inline-flex;align-items:center;justify-content:center}
 .top-bar .en-chip,.top-bar .gem-pill,.top-bar .shop-btn{min-height:32px;display:inline-flex;align-items:center;justify-content:center}
-#audioToggleBtn::after,#tutorialHelpBtn::after,#openShopBtn::after,#energyChip::after{content:"";position:absolute;inset:-4px}
-#openShopBtn,#energyChip{position:relative}
 /* Textos de interfaz demasiado pequeños (9 px o menos) → mínimo 10 px */
 .q-top,.chip .capline,.tag,.hcard .h-role,.hcard .h-st,.col-tab-btn .col-badge,.sq-slot .slot-num,.sq-slot .slot-lv,.qd-bar b,.au-name,.au-fx,.b-name{font-size:10px}
 .chip .rate,.cp-chip small,.cp-nm,.cp-pn,.tree-tier-row.four .hex-lbl{font-size:10.5px}
 /* Zona táctil de botones de juego */
 .btn{min-height:40px}
 .btn.sm{min-height:36px}
-/* Teléfonos muy estrechos (≤339 px): la cabecera pasa a 2 filas para no recortar nombre, nivel y poder */
-@media (max-width:339px){
+/* Teléfonos en vertical (≤479 px): la cabecera pasa a 2 filas para no recortar ni solapar nombre, nivel, poder y VIP con energía/💎/🔊/❔/Tienda.
+   V15: antes el límite era 339 px, pero con 5 botones a la derecha una sola fila no cabe en 340–479 px (medido en Chromium: energía y 💎 se montaban sobre poder y VIP). */
+@media (max-width:479px){
   .top-bar{flex-wrap:wrap;row-gap:4px}
   .top-bar .pf-hud{flex:1 1 0;min-width:0}
-  .top-bar .top-right{flex:1 0 100%;justify-content:flex-end;flex-wrap:nowrap}
+  
   .pf-hud .pf-name-top{max-width:clamp(60px,calc(100vw - 150px),150px)}
 }
 /* Pantallas bajas (≤640 px de alto): más espacio para el mapa */
@@ -1731,6 +1726,75 @@ html,body{overscroll-behavior-y:none}   /* evita que «tirar hacia abajo» recar
 @media (max-height:520px){
   .chat-strip{display:none}
   .tut-text{max-height:min(18dvh,100px)}
+}
+/* ───────── 1.22 · ELEMENTOS DE LA IMAGEN DE REFERENCIA (V16 del rediseño de HUD) ─────────
+   QUÉ ES:        Barra inferior de 6 destinos (Ciudad, Reino, Héroes, Ejército, Gremio, Más), insignia de nivel de jugador sobre el avatar y botón Cofre. Ciudad/Reino/Ejército/Héroes/Gremio son funciones reales; nivel de jugador y Cofre abren «¡Disponible próximamente!» (autorizado por el dueño; sin mecánica aún).
+   EDITAR:        Tamaños y posición del cofre (.chest-btn), el número de la insignia (#topPlayerLvl en el HTML).
+   REEMPLAZAR:    openSideSoon(...) de #topPlayerLvl y #chestBtn por la pantalla real cuando exista.
+   NO TOCAR:      El chat (#chatStrip) y --chat-h: el cofre se apoya en esa variable pero no la modifica. */
+.nav button>span.nl{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+@media (max-width:359px){.nav button>span.nl{font-size:10px}.nav button .ico{font-size:17px}}
+.nav button.locked{opacity:.55;filter:saturate(.6)}
+.top-bar{position:relative}
+.pf-lvl{position:absolute;left:5px;top:34px;z-index:2;min-width:20px;height:18px;padding:0 4px;border-radius:9px;border:1.5px solid var(--ui-gold,#ffd166);background:linear-gradient(180deg,#27385f,#111b33);color:var(--ui-gold-hi,#ffe9a8);font-size:10.5px;font-weight:900;line-height:15px;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.6)}
+.stage .chest-btn{position:absolute;right:8px;bottom:calc(8px + var(--chat-h) + 62px);z-index:10;width:58px;padding:4px 2px 3px;display:flex;flex-direction:column;align-items:center;gap:0;border-radius:12px;border:1.5px solid rgba(214,170,80,.75);background:linear-gradient(180deg,rgba(26,39,66,.95),rgba(8,16,34,.96));color:var(--ui-gold-hi,#ffe9a8);box-shadow:0 4px 12px rgba(0,0,0,.55);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.chest-btn .ico{font-size:26px;line-height:1.1}
+.chest-btn .ct{font-size:10.5px;font-weight:900;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.right-hud{max-height:calc(100% - 140px - var(--chat-h))}
+body.tut-lock .chest-btn,body.tut-lock .pf-lvl{display:none!important}
+/* ───────── 1.23 · RECURSOS ARRIBA Y LIMPIEZA DE LA PARTE BAJA (V16b) ─────────
+   QUÉ ES:        Barra de recursos compacta justo bajo la cabecera (como la imagen); nivel del castillo sobre el avatar (#topPlayerLvl, hace de nivel de jugador hasta que exista); se ocultan los HUD sueltos de la parte baja salvo el chat.
+   EDITAR:        Tamaño de la barra (.res-dock#resBarTop) y qué se oculta aquí.
+   REEMPLAZAR:    #topPlayerLvl por el nivel de jugador cuando exista y se separe del castillo.
+   NO TOCAR:      Los elementos ocultos siguen en el HTML (map.js y renderHUD usan sus ids: #realmSwitchBtn, #centerCastleBtn, zoom, #guideBar, #capText…). El chat (#chatStrip) no se toca. */
+.res-dock#resBarTop{flex:none;padding:5px 8px;background:linear-gradient(180deg,#10192b,#0b1222);border-bottom:2px solid #080d18}
+
+.res-dock#resBarTop .res-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.res-dock#resBarTop .chip{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:4px;min-height:30px;padding:3px 6px}
+.stage .chest-btn{bottom:calc(8px + var(--chat-h))}
+.right-hud{max-height:calc(100% - 76px - var(--chat-h))}
+/* ───────── 1.24 · CABECERA NUEVA, RECURSOS CON BURBUJA Y BARRA DE 5 DESTINOS (V16b) ─────────
+   QUÉ ES:        Cabecera en 3 zonas como la imagen: izquierda = avatar con nivel del castillo + nombre + poder + [VIP · ⚡energía · 💎]; centro = 🌐 servidor y debajo la hora; derecha = botón Paquete. Recursos: tocar uno abre una burbuja semitransparente (+/s y 🛡️ protegido).
+   EDITAR:        Tamaños de los chips compactos (.pf-row3 > *), ancho del centro (.hd-center), burbuja (.res-pop).
+   NO TOCAR:      Los ids de la cabecera (los usa renderHUD) ni el orden de las 3 columnas (el centro debe quedar centrado). */
+.top-bar{display:grid!important;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start;column-gap:4px;padding:6px 8px 5px}
+.hd-left{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:5px;row-gap:3px;align-items:center;min-width:0}
+.hd-left .hd-av{grid-column:1;grid-row:1 / span 2}
+.hd-left .pf-hud{display:contents}
+.hd-left .pf-row1{grid-column:2;grid-row:1;min-width:0;align-self:end}
+.hd-left .pf-row2{grid-column:2;grid-row:2;align-self:start}
+.hd-left .pf-row3{grid-column:1 / -1;grid-row:3}
+.hd-av{position:relative;flex:none}
+.hd-av .pf-lvl{left:-4px;top:auto;bottom:-4px}
+.pf-row3{display:flex;flex-wrap:wrap;align-items:center;gap:3px}
+.pf-row3>*{margin:0!important;height:17px;min-height:0!important;padding:0 4px!important;font-size:9.5px!important;line-height:15px;border-radius:9px;display:inline-flex;align-items:center;gap:2px;white-space:nowrap;flex:none}
+.pf-row3 b{font-size:9.5px}
+.hd-center{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;max-width:36vw}
+.hd-center .srv-chip{max-width:100%;display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 9px;font-size:12px;font-weight:900;border-radius:12px;overflow:hidden}
+.hd-center .srv-chip #serverChipName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hd-center .peru-clock{position:static;display:block;margin:0;font-size:11px;font-weight:800;text-align:center;white-space:nowrap}
+.hd-right{display:flex;justify-content:flex-end;min-width:0}
+.hd-pack{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 9px;border-radius:12px;border:1.5px solid rgba(214,170,80,.8);background:linear-gradient(180deg,#2a3a63,#101a33);color:var(--ui-gold-hi,#ffe9a8);font-weight:900;font-size:12px;box-shadow:0 2px 6px rgba(0,0,0,.5);cursor:pointer}
+.hd-pack .pk-ico{font-size:16px}
+.res-dock#resBarTop{position:relative;z-index:90;overflow:visible}
+.res-dock#resBarTop .chip{position:relative;cursor:pointer;overflow:visible}
+.res-dock#resBarTop .res-grid{overflow:visible}
+.res-pop{display:none;position:absolute;top:calc(100% + 5px);left:50%;transform:translateX(-50%);min-width:104px;padding:6px 9px;flex-direction:column;gap:2px;text-align:center;font-size:11px;font-weight:800;white-space:nowrap;color:#fff;background:rgba(8,14,28,.72);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);border:1px solid rgba(214,170,80,.55);border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.45);z-index:60}
+.chip.open .res-pop{display:flex}
+.res-pop .rate{color:#9be28f}.res-pop .capline{color:var(--ui-gold-hi,#ffe9a8)}
+.chip:first-child .res-pop{left:0;transform:none}.chip:last-child .res-pop{left:auto;right:0;transform:none}
+@media (max-width:380px){
+  .hd-center{max-width:30vw}
+  .hd-center .srv-chip{padding:0 6px;font-size:11px}
+  .pf-row3{gap:2px}
+  .pf-row3>*{padding:0 3px!important;font-size:9px!important}
+  .pf-row3 b{font-size:9px}
+  .hd-pack{padding:0 7px;font-size:11px}
+}
+@media (max-width:340px){
+  .pf-row3{gap:1px}
+  .pf-row3>*{padding:0 2px!important;font-size:8.5px!important;gap:1px}
+  .pf-row3 b{font-size:8.5px}
 }
 </style>
 
@@ -1749,30 +1813,37 @@ html,body{overscroll-behavior-y:none}   /* evita que «tirar hacia abajo» recar
 -->
 <div id="app">
   <header class="top-bar">
-    <button type="button" class="pf-btn" id="profileBtn" title="Perfil" onclick="openProfile()">👤</button>
-    <!-- V3 · PERFIL: avatar (#profileBtn) + .brand.pf-hud (nombre, nivel de castillo, poder, VIP, reloj). La clase .brand se conserva: el toque x5 de Admin escucha ese contenedor. -->
-    <div class="brand pf-hud">
-      <span class="pf-title-hid" data-t="game_title"></span>
-      <div class="pf-row1"><span class="pf-name-top" id="topPlayerName">—</span><span class="brand-badge"><span data-t="castle_badge"></span><b id="topCastleLv">1</b></span></div>
-      <div class="pf-row2"><button type="button" class="pw-chip" id="topPowerBtn" title="Poder total" onclick="openPowerBreakdown()">⚡ <b id="topPowerText">0</b></button><button type="button" class="pf-vip" id="topVipBtn" title="Sistema VIP (próximamente)" onclick="openVipSoon()">👑 VIP</button></div>
+    <div class="hd-left">
+      <div class="hd-av">
+        <button type="button" class="pf-btn" id="profileBtn" title="Perfil" onclick="openProfile()">👤</button>
+        <button type="button" class="pf-lvl" id="topPlayerLvl" title="Nivel del castillo" onclick="openProfile()">1</button>
+      </div>
+      <!-- V16b · PERFIL: avatar + .brand.pf-hud (nombre, poder, VIP + energía + 💎). La clase .brand se conserva: el toque x5 de Admin escucha ese contenedor. -->
+      <div class="brand pf-hud">
+        <span class="pf-title-hid" data-t="game_title"></span>
+        <div class="pf-row1"><span class="pf-name-top" id="topPlayerName">—</span></div>
+        <div class="pf-row2"><button type="button" class="pw-chip" id="topPowerBtn" title="Poder total" onclick="openPowerBreakdown()">⚡ <b id="topPowerText">0</b></button></div>
+        <div class="pf-row3">
+          <button type="button" class="pf-vip" id="topVipBtn" title="Sistema VIP (próximamente)" onclick="openVipSoon()">👑 VIP</button>
+          <button type="button" class="en-chip" id="energyChip" title="Energía" onclick="openSheet('energy')">⚡<b id="topEnergy">200</b></button>
+          <div class="gem-pill">💎<b id="topGems">50</b></div>
+        </div>
+      </div>
+    </div>
+    <div class="hd-center">
+      <button type="button" class="srv-chip" id="serverChip" title="Servidor" onclick="openServerSoon()"><span class="srv-ico">🌐</span><span id="serverChipName">—</span></button>
       <span class="peru-clock" id="peruClock" data-t-title="clock_title">🇵🇪 --:--:--</span>
     </div>
-    <div class="top-right">
-      <button type="button" class="en-chip" id="energyChip" title="Energía" onclick="openSheet('energy')">⚡ <b id="topEnergy">200</b></button>
-      <div class="gem-pill">💎 <b id="topGems">50</b></div>
-      <button type="button" class="shop-btn" id="audioToggleBtn" style="background:linear-gradient(180deg,#4ade80,#16a34a);border-color:#bbf7d0;color:#052e16" data-t-title="audio_title">🔊</button>
-      <button type="button" class="shop-btn" id="tutorialHelpBtn" title="Volver a ver el tutorial" onclick="replayTutorial()">❔</button>
-      <button type="button" class="shop-btn" id="openShopBtn" data-t="shop_btn"></button>
+    <div class="hd-right">
+      <button type="button" class="hd-pack" id="openPackBtn" title="Paquete" onclick="openSideSoon('🎁','Paquetes','Aquí encontrarás ofertas y paquetes especiales.')"><span class="pk-ico">🎁</span><span class="pk-t">Paquete</span></button>
     </div>
   </header>
 
-  <!-- V4 · SERVIDOR Y MI CUENTA: fila fina bajo la cabecera. Izquierda: chip del servidor (#serverChip, abre «Próximamente»). Derecha: #accountSlot, donde se acomoda el botón «Mi cuenta» que crea auth.js (mismo elemento y mismos ids, solo cambia de sitio). -->
-  <div class="srv-bar" id="serverBar">
-    <button type="button" class="srv-chip" id="serverChip" title="Servidor" onclick="openServerSoon()">🌐 <span id="serverChipName">—</span> <span class="srv-caret">▾</span></button>
-    <div class="srv-account" id="accountSlot"></div>
-  </div>
-
+    <div class="res-dock" id="resBarTop">
+      <div class="res-grid" id="resGrid"></div>
+    </div>
   <main class="stage" id="stage">
+    <button type="button" class="chest-btn" id="chestBtn" title="Cofre" onclick="openSideSoon('🧰','Cofre de recompensas','Un cofre con cuenta atrás y recompensas. Sus mecánicas llegarán en una próxima versión.')"><span class="ico">🧰</span><span class="ct">Cofre</span></button>
     <aside class="queues-drawer" id="queuesDrawer">
       <div class="queues-panel" id="queuesPanelContent"></div>
       <button type="button" class="drawer-toggle-btn" id="drawerToggleBtn" data-t-title="drawer_title"><span class="qd-foot-t" id="qdFootText">Cola de construcción: 0/1</span><span class="qd-chev" id="qdChev">⌃</span></button>
@@ -1797,9 +1868,9 @@ html,body{overscroll-behavior-y:none}   /* evita que «tirar hacia abajo» recar
         <span>Misiones</span>
         <span class="dot" id="questHudBadge">0</span>
       </button>
-      <button type="button" class="side-btn" id="openPackBtn" title="Paquete" onclick="openSideSoon('🎁','Paquetes','Aquí encontrarás ofertas y paquetes especiales.')">
-        <span>🎁</span>
-        <span>Paquete</span>
+      <button type="button" class="side-btn" id="openShopBtn" title="Tienda">
+        <span>🛒</span>
+        <span>Tienda</span>
       </button>
       <button type="button" class="side-btn" id="openGuildBtn" title="Gremio" onclick="openAlliance()" style="display:none">
         <span>🛡️</span>
@@ -1830,17 +1901,6 @@ html,body{overscroll-behavior-y:none}   /* evita que «tirar hacia abajo» recar
 
 
     
-    <div class="zoom-hud">
-      <!-- V7: «Centrar» se movió aquí desde .right-hud (mismo id, mismas clases, mismo evento en map.js). Se oculta con el tutorial igual que antes. -->
-      <button type="button" class="side-btn zoom-center" id="centerCastleBtn" data-t-title="center_title">
-        <span>🎯</span>
-        <span data-t="center_btn"></span>
-      </button>
-      <button type="button" class="zoom-btn" id="zoomInBtn" data-t-title="zoom_in_title">+</button>
-      <button type="button" class="zoom-btn" id="zoomOutBtn" data-t-title="zoom_out_title">−</button>
-      <button type="button" class="zoom-btn" id="zoomResetBtn" data-t-title="zoom_reset_title">1x</button>
-    </div>
-
     <div class="viewport" id="viewport">
       <div class="world" id="world">
         <div class="map" id="map"></div>
@@ -1853,22 +1913,13 @@ html,body{overscroll-behavior-y:none}   /* evita que «tirar hacia abajo» recar
     </button>
   </main>
 
-  <div class="guide-bar" id="guideBar"></div>
-
   <div class="bottom-dock">
-    <div class="res-dock">
-      <div class="res-meta">
-        <span><span data-t="res_storage"></span> <b id="capText">0 / 0</b></span>
-        <span><span data-t="res_troops"></span> <b id="troopsTotalText">0</b></span>
-        <span><span data-t="res_power"></span> <b id="powerText">0</b></span>
-      </div>
-      <div class="res-grid" id="resGrid"></div>
-    </div>
     <nav class="nav" id="mainNav">
       <button type="button" id="navAdventure" onclick="openAdventureScreen()"><span class="ico">🗺️</span><span data-t="nav_adventure"></span></button>
       <button type="button" id="navHeroes" data-nav="heroes"><span class="ico">🦸</span><span data-t="nav_heroes"></span></button>
-      <button type="button" id="navBags" onclick="document.getElementById('openBagsBtn').click()"><span class="ico">🎒</span><span data-t="nav_deposit"></span></button>
+      <button type="button" id="navArmy" onclick="navGoArmy()"><span class="ico">⚔️</span><span class="nl">Ejército</span></button>
       <button type="button" id="navAlliance" onclick="openAlliance()"><span class="ico">🤝</span><span data-t="nav_alliance"></span></button>
+      <button type="button" id="navMore" onclick="openMoreMenu()"><span class="ico">⚙️</span><span class="nl">Más</span></button>
     </nav>
     <div style="display:none"><span id="questDot" class="dot"></span><span id="queueDot" class="dot"></span></div>
   </div>
@@ -3112,20 +3163,56 @@ function showSummonResults(kind, results){
 /* ---------- Visibilidad progresiva del HUD ---------- */
 function updateNav(){
   const tut = isTutLocked(), forge = hasBuiltType('soulforge');
-  const vis = {navAdventure: forge, navHeroes: forge, navBags: hasBuiltType('storage'), navAlliance: getCastleLv() >= CONFIG.allianceCastle};
-  let n = 0;
-  Object.keys(vis).forEach(id => {
-    const e = document.getElementById(id), v = vis[id] && !tut;
-    if(e) e.style.display = v ? '' : 'none';
-    if(v) n++;
+  // V16b: barra de 5 destinos (Aventura, Héroes, Ejército, Alianza, Más). Los que aún no se desbloquean salen atenuados (.locked) y avisan al tocarlos.
+  const lockMsg = {navAdventure: forge ? '' : '🔒 Construye la Forja de Almas para desbloquear Aventura', navHeroes: forge ? '' : '🔒 Construye la Forja de Almas para desbloquear Héroes', navAlliance: getCastleLv() >= CONFIG.allianceCastle ? '' : '🔒 El Gremio se desbloquea con el Castillo Nv.' + CONFIG.allianceCastle};
+  ['navAdventure','navHeroes','navArmy','navAlliance','navMore'].forEach(id => {
+    const e = document.getElementById(id); if(!e) return;
+    e.style.display = '';
+    e.classList.toggle('locked', !!lockMsg[id]);
+    e._lockMsg = lockMsg[id] || '';
   });
   const nav = document.getElementById('mainNav');
-  if(nav) nav.style.display = n ? '' : 'none';
-  // V11: destino activo (solo marca visual; no cambia la navegación)
-  const act = {navAdventure: !!(adventureUI.open || campaignUI.open), navHeroes: sheetMode === 'heroes', navBags: sheetMode === 'deposit', navAlliance: sheetMode === 'alliance'};
-  Object.keys(act).forEach(id => { const e = document.getElementById(id); if(e) e.classList.toggle('active', act[id]); });
+  if(nav) nav.style.display = tut ? 'none' : '';
+  // destino activo (solo marca visual; no cambia la navegación)
+  const act = {navAdventure: !!(adventureUI.open || campaignUI.open), navHeroes: sheetMode === 'heroes', navArmy: sheetMode === 'army', navAlliance: sheetMode === 'alliance', navMore: !!document.querySelector('#infoModal.show .more-menu')};
+  Object.keys(act).forEach(id => { const e = document.getElementById(id); if(e) e.classList.toggle('active', !!act[id]); });
   hudMeasure();
 }
+/* ┌─ V16b · «MÁS» Y EJÉRCITO ───────────────────────────────────────────────────┐
+   │ QUÉ ES:   Ejército abre la hoja 'army' existente. Más es el apartado de accesos secundarios: Mi cuenta, Sonido, Ayuda (tutorial) y Depósito; aquí se irán sumando las funciones futuras. │
+   │ EDITAR:   Agregar un mosaico = una línea item(...) dentro de openMoreMenu. │
+   │ NO TOCAR: Los ids de la barra; que los destinos con .locked avisen en vez de abrirse (captura de clic de abajo). │
+   └─────────────────────────────────────────────────────────────────────────────┘ */
+function navGoArmy(){ openSheet('army'); }
+function openMoreMenu(){
+  const bag = hasBuiltType('storage'), muted = SoundEngine.isMuted();
+  const item = (ico, name, ok, act, msg) => `<button type="button" class="btn ${ok ? 'gold' : 'dim'}" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px" onclick="${ok ? act : 'toast(\'' + msg + '\')'}"><span style="font-size:26px">${ico}</span><span>${ok ? '' : '🔒 '}${name}</span></button>`;
+  showModal(`<div class="more-menu" style="text-align:center">
+    <div style="font-size:16px;font-weight:900;margin-bottom:10px">⚙️ Más</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      ${item('👤', 'Mi cuenta', true, 'closeInfoModal();openAccountInfo()')}
+      ${item(muted ? '🔇' : '🔊', 'Sonido', true, 'SoundEngine.toggleMute();closeInfoModal();openMoreMenu()')}
+      ${item('❔', 'Ayuda', true, 'closeInfoModal();replayTutorial()')}
+      ${item('🎒', 'Depósito', bag, "closeInfoModal();document.getElementById('openBagsBtn').click()", 'Construye un Almacén para desbloquear el Depósito')}
+    </div>
+    <button type="button" class="btn" style="margin-top:12px" onclick="closeInfoModal()">Cerrar</button>
+  </div>`);
+}
+function openAccountInfo(){
+  const a = window.COKAuth && window.COKAuth.account;
+  showModal(`<div style="text-align:center">
+    <div class="sum-bigico">👤</div>
+    <div style="font-size:16px;font-weight:900;margin:6px 0 4px">Mi cuenta</div>
+    ${a ? `<div style="font-size:14px;font-weight:900;color:var(--gold);overflow-wrap:anywhere">${esc(a.name)}</div>
+    <div style="font-size:12.5px;color:var(--mute);margin:4px 0 10px;overflow-wrap:anywhere">${esc(a.email || '')}<br>${esc(a.server || '')}</div>
+    <div style="display:grid;gap:8px"><button type="button" class="btn" onclick="COKAuth.account.signOut()">Cambiar cuenta</button><button type="button" class="btn dim" onclick="COKAuth.account.signOut()">Cerrar sesión</button></div>`
+    : `<div style="font-size:12.5px;color:var(--mute);margin:8px 0">No hay una sesión activa.</div>`}
+    <button type="button" class="btn" style="margin-top:12px" onclick="closeInfoModal()">Cerrar</button>
+  </div>`);
+}
+document.getElementById('mainNav').addEventListener('click', ev => {
+  const b = ev.target.closest && ev.target.closest('button'); if(b && b._lockMsg){ ev.stopPropagation(); ev.preventDefault(); toast(b._lockMsg); }
+}, true);
 /* ┌─ V13 · MEDIDA DEL HUECO BAJO EL MAPA ───────────────────────────────────────┐
    │ QUÉ ES:   Guarda en --stage-gap los px entre el borde inferior del mapa (.stage) y el de la pantalla (dock/navegación), para apilar los avisos fijos justo sobre el mapa. Solo lectura de tamaños; no toca el estado. │
    │ NO TOCAR: se llama desde updateNav (cada segundo) y al girar/redimensionar. │
@@ -3657,50 +3744,6 @@ function updateBusyTags(){
     if(q) el.textContent = '⚔️ ' + fmtTime(q.rem);
   });
 }
-function updateGuide(){
-  const el = $('#guideBar');
-  if(!el) return;
-  const castleLv = getCastleLv();
-  const castleIdx = state.grid.findIndex(c => c && c.bld === 'castle');
-  const freeQ = getFreeBuildQueueIndex();
-  let msg = '👑 ¡Sigue creciendo tu reino!';
-  let act = null;
-  const missingProd = ['farm','sawmill','quarry','mint'].find(b => countBuildingsOfType(b) === 0);
-  const cand = freeQ >= 0 ? getUpgradeCandidate() : null;
-  const readyQuests = [...QUESTS.main, ...QUESTS.daily, ...QUESTS.weekly].filter(isQuestReady).length;
-  const busy = state.buildQueues.find(q => q);
-
-  if(missingProd && freeQ >= 0){
-    msg = `👆 Construye ${BLD[missingProd].ico} ${BLD[missingProd].name}: toca una parcela vacía`;
-    act = () => { state.buildCat = 'resources'; openSheet('build', null); };
-  }else if(cand){
-    const name = BLD[cand.cell.bld].name;
-    msg = `⬆️ Ya puedes mejorar ${BLD[cand.cell.bld].ico} ${name} a Nv.${cand.next}`;
-    act = () => openSheet('plot', cand.idx);
-  }else if(castleLv >= BARRACKS_UNLOCK_CASTLE && countBuildingsOfType('barracks_inf') + countBuildingsOfType('barracks_cav') + countBuildingsOfType('barracks_art') + countBuildingsOfType('barracks_siege') === 0 && freeQ >= 0){
-    msg = '⚔️ ¡Cuarteles desbloqueados! Construye uno en la rama Militar';
-    act = () => { state.buildCat = 'forces'; openSheet('build', null); };
-  }else if(readyQuests > 0){
-    msg = `📜 Tienes ${readyQuests} misión(es) lista(s) para reclamar`;
-    act = () => openSheet('quests');
-  }else if(busy){
-    msg = `⏳ Construyendo ${BLD[busy.bld].ico} ${BLD[busy.bld].name}… ${fmtTime(busy.rem)}`;
-    act = () => openSheet('queues');
-  }else if(castleLv < MAX_CASTLE_LV){
-    const cost = getBuildCost('castle', castleLv + 1);
-    const lack = RES.find(r => (cost[r.id] || 0) > (state.res[r.id] || 0));
-    if(lack){
-      msg = `⏳ Reúne ${lack.ico} ${fmtNum(cost[lack.id] - (state.res[lack.id] || 0))} más para el ${bldName('castle')} Nv.${castleLv + 1}${getTotalBags() > 0 ? ' · usa tu 🎒' : ''}`;
-      act = () => { if(getTotalBags() > 0) openDepositFor(cost); else openSheet('plot', castleIdx); };
-    }
-  }
-  el.textContent = msg;
-  guideAction = act;
-
-  const qd = $('#queueDot');
-  if(qd) qd.classList.toggle('show', freeQ >= 0 && !!cand);
-}
-
 function renderHUD(){
   renderTutorial(); tutCheck(); tutMark();
   updateNav();
@@ -3711,13 +3754,11 @@ function renderHUD(){
   const cap = getMaxCap();
   const rates = getProdRates();
 
-  $('#topCastleLv').textContent = castleLv;
+  { const lb = document.getElementById('topPlayerLvl'); if(lb && lb.textContent !== String(castleLv)) lb.textContent = castleLv; }   // V16: el nivel sobre el avatar = nivel del castillo (por ahora hace de nivel de jugador)
   { const _sn = $('#serverChipName'); if(_sn){ const nm = window.COKServerName || state.serverName || '—'; if(_sn._v !== nm){ _sn._v = nm; _sn.textContent = nm; } } }   // V4: servidor en el HUD
   { const _pn = $('#topPlayerName'); if(_pn){ const nm = (state.player && state.player.name) || '—'; if(_pn._v !== nm){ _pn._v = nm; _pn.textContent = nm; _pn.title = nm; } } }   // V3: nombre del jugador en el HUD
   $('#topGems').textContent = fmtNum(state.gems);
-  { const _en = $('#topEnergy'); if(_en) _en.textContent = getEnergy() + '/' + energyMax(); }
-  $('#capText').textContent = `${fmtNum(cap)} máx`;
-  $('#troopsTotalText').textContent = fmtNum(getTotalTroops());
+  { const _en = $('#topEnergy'); if(_en){ _en.textContent = getEnergy(); const ec = $('#energyChip'); if(ec) ec.title = 'Energía ' + getEnergy() + '/' + energyMax(); } }   // V16b: solo el valor actual (el máximo va en el tooltip) para que quepa junto al VIP
 
   refreshPowerUI();
 
@@ -3727,9 +3768,7 @@ function renderHUD(){
     grid.innerHTML = RES.map(r => `
       <div class="chip" data-res="${r.id}">
         <div class="top"><span>${r.ico}</span><span class="v">0</span></div>
-        <span class="rate">+0/s</span>
-        <span class="capline" title="Capacidad máxima del almacén: protege tus recursos ante ataques enemigos">🛡️ <b>0</b></span>
-        <div class="bar"><span style="background:${r.color}"></span></div>
+        <div class="res-pop"><span class="rate">+0/s</span><span class="capline" title="Capacidad máxima del almacén: protege tus recursos ante ataques enemigos">🛡️ Protegido: <b>0</b></span></div>
       </div>`).join('');
   }
   RES.forEach((r, i) => {
@@ -3740,8 +3779,7 @@ function renderHUD(){
     chip.querySelector('.v').textContent = fmtNum(cur);
     chip.querySelector('.v').classList.toggle('over', cur > cap);   // por encima de la capacidad: número en rojo
     chip.querySelector('.capline b').textContent = fmtNum(cap);
-    chip.querySelector('.rate').textContent = full ? 'LLENO' : `+${rates[r.id] >= 10 ? Math.round(rates[r.id]) : rates[r.id].toFixed(1)}/s`;
-    chip.querySelector('.bar span').style.width = Math.min(100, Math.round((cur / Math.max(1, cap)) * 100)) + '%';
+    chip.querySelector('.rate').textContent = full ? 'LLENO' : `⏱ +${rates[r.id] >= 10 ? Math.round(rates[r.id]) : rates[r.id].toFixed(1)}/s`;
   });
 
   renderQueuesDrawer();
@@ -3750,7 +3788,6 @@ function renderHUD(){
 
   const allQ = [...QUESTS.main, ...QUESTS.daily, ...QUESTS.weekly];
   const readyCount = allQ.filter(isQuestReady).length;
-  updateGuide();
   const dot = $('#questDot');
   dot.textContent = String(readyCount);
   dot.classList.toggle('show', readyCount > 0);
@@ -5417,7 +5454,6 @@ function closeTechDetailModal(){
 $('#backdrop').addEventListener('click', closeSheet);
 $('#openShopBtn').addEventListener('click', () => openSheet('shop'));
 $('#openBagsBtn').addEventListener('click', () => openDeposit());
-$('#guideBar').addEventListener('click', () => { if(typeof guideAction === 'function') guideAction(); });
 
 // Panel Admin/Debug oculto: tocar 5 veces seguidas el título (en menos de 2 s)
 // (el botón Admin fijo lo activa admin.js solo si la cuenta es admin)
@@ -5437,25 +5473,25 @@ $('#guideBar').addEventListener('click', () => { if(typeof guideAction === 'func
     }
   });
 })();
-// V4: acomoda «Mi cuenta» (creado por auth.js, fixed arriba a la derecha) dentro de #accountSlot y guarda el nombre del servidor elegido.
-// No cambia ids ni eventos de auth.js: solo mueve el mismo nodo. Si algo falla, el botón queda donde auth.js lo puso.
+// V4/V16b: guarda el nombre del servidor elegido (el botón «Mi cuenta» ya no se acomoda en el HUD: vive dentro de «Más»).
 (function(){
-  const slot = document.getElementById('accountSlot');
-  function adopt(){
-    const el = document.getElementById('cok-account-control');
-    if(!el || !slot) return false;
-    if(el.parentNode !== slot) slot.appendChild(el);
-    return true;
-  }
-  if(!adopt() && slot && window.MutationObserver){
-    const mo = new MutationObserver(() => { if(adopt()) mo.disconnect(); });
-    mo.observe(document.body, {childList: true});
-  }
   if(window.COKAuth && window.COKAuth.ready){
     window.COKAuth.ready.then(sess => {
       if(sess && sess.server && sess.server.name){ window.COKServerName = String(sess.server.name); if(typeof renderHUD === 'function') renderHUD(); }
     }).catch(() => {});
   }
+})();
+// V16b: tocar un recurso muestra una burbuja semitransparente con lo que produce por segundo y lo protegido; se cierra al tocar fuera o a los 4 s.
+(function(){
+  const grid = document.getElementById('resGrid'); let tm = 0;
+  function closeAll(){ grid.querySelectorAll('.chip.open').forEach(c => c.classList.remove('open')); clearTimeout(tm); }
+  grid.addEventListener('click', ev => {
+    const chip = ev.target.closest('.chip'); if(!chip) return;
+    ev.stopPropagation();
+    const was = chip.classList.contains('open'); closeAll();
+    if(!was){ chip.classList.add('open'); tm = setTimeout(closeAll, 4000); }
+  });
+  document.addEventListener('click', closeAll);
 })();
 $('#drawerToggleBtn').addEventListener('click', toggleQueuesDrawer);
 queuesDrawerOpen = true;   // V8: el panel de actividades arranca abierto (como la imagen de referencia); el pie lo contrae
@@ -5594,8 +5630,6 @@ const SoundEngine = (() => {
     muted = Boolean(m);
     if(state) state.audioMuted = muted;
     saveState();
-    const btn = document.getElementById('audioToggleBtn');
-    if(btn) btn.textContent = muted ? '🔇' : '🔊';
     if(muted) stopBgm();
     else startBgm();
   }
@@ -5629,21 +5663,18 @@ const SoundEngine = (() => {
   return {
     initFromState: () => {
       muted = !(state && state.audioMuted === false);   // apagado por defecto hasta que el jugador lo active
-      const btn = document.getElementById('audioToggleBtn');
-      if(btn) btn.textContent = muted ? '🔇' : '🔊';
       if(!muted) startBgm();
     },
     unlock: () => {
       if(!muted) startBgm();
     },
     toggleMute,
+    isMuted: () => muted,
     sfx
   };
 })();
 
 document.addEventListener('pointerdown', () => SoundEngine.unlock(), {passive:true});
-const _audBtn = document.getElementById('audioToggleBtn');
-if(_audBtn) _audBtn.addEventListener('click', () => SoundEngine.toggleMute());
 
 const _origToast = toast;
 toast = function(msg){

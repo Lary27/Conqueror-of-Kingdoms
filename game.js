@@ -1877,7 +1877,7 @@ async function buyShopItem(item, qty, gems){
    │ QUÉ ES:       Pasos guiados, omitir/continuar y reproducir de nuevo.
    │ ✏️ EDITAR:     Textos y pasos en el catálogo de tutorial.
    │ 🔁 REEMPLAZAR: tutStart/tutSkip/replayTutorial por versiones equivalentes.
-   │ ⛔ NO TOCAR:   El botón #tutorialHelpBtn y state.tutorial.
+   │ ⛔ NO TOCAR:   El acceso «Ayuda» del menú Más (replayTutorial) y state.tutorial.
    └────────────────────────────────────────────────────────── */
 /* ---------- Tutorial ---------- */
 function isTutLocked(){ return !!(state && state.tutorial && state.tutorial.active); }
@@ -2363,12 +2363,11 @@ function powerBreakdownHtml(){
 }
 function openPowerBreakdown(){ showModal(`<div style="font-size:16px;font-weight:900;text-align:center;margin-bottom:6px">📊 Desglose de poder</div>${powerBreakdownHtml()}<button type="button" class="btn sm dim" style="margin-top:10px" onclick="closeInfoModal()">Cerrar</button>`); }
 function refreshPowerUI(){
-  const b = getPowerBreakdown(), t = $('#topPowerText'), pt = $('#powerText');
+  const b = getPowerBreakdown(), t = $('#topPowerText');
   if(t && t._v !== b.total){
     const up = t._v != null && b.total > t._v; t._v = b.total; t.textContent = fmtNum(b.total);
     const chip = $('#topPowerBtn'); if(up && chip){ chip.classList.remove('pop'); void chip.offsetWidth; chip.classList.add('pop'); }
   }
-  if(pt) pt.textContent = fmtNum(b.total);
   const pb = $('#profileBtn'), h = mainHeroInfo(); if(pb && pb._h !== h.id){ pb._h = h.id; pb.textContent = h.ico; }
   if(document.getElementById('pwBd')) document.getElementById('pwBd').outerHTML = powerBreakdownHtml();
 }
