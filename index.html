@@ -5817,6 +5817,7 @@ function advanceSimulation(dt, combatDt = dt){
     if (typeof walletInit === 'function') await walletInit();   // R4.1: saldo oficial de 💎 desde el servidor
     if (typeof troopsInit === 'function') await troopsInit();   // R4.2b: cola de entrenamiento oficial desde el servidor (va después de walletInit)
     if (typeof resInit === 'function') await resInit();   // R4.3b: saldo oficial de recursos desde el servidor (va después de troopsInit)
+    if (typeof techInit === 'function') await techInit();   // R4.3d-2: niveles e investigación en curso oficiales (va después de resInit)
     if (typeof realmOnlineInit === 'function') await realmOnlineInit();   // R1: casilla del reino + escudo de novato (servidor)
   } catch (error) {
     console.error('COK auth boot:', error);

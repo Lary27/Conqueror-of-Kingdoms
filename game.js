@@ -781,7 +781,7 @@ function updateTitleCoords(){
 /* ---------- Recompensas ---------- */
 function applySpeedupBank(){   // los aceleradores banqueados reducen las obras/investigación activas (siempre dejan ≥1 s)
   let secs = (state.speedupMin || 0) * 60; if(secs <= 0) return;
-  [...((typeof resServerMode === 'function' && resServerMode()) ? [] : (state.buildQueues || [])), state.research].forEach(q =>   /* R4.3c-2: en modo servidor las obras no se aceleran en local */ { if(q && q.rem > 1 && secs > 0){ const u = Math.min(q.rem - 1, secs); q.rem -= u; secs -= u; } });
+  [...((typeof resServerMode === 'function' && resServerMode()) ? [] : (state.buildQueues || [])), ((typeof techServerMode === 'function' && techServerMode()) ? null : state.research)].forEach(q =>   /* R4.3c-2: en modo servidor las obras no se aceleran en local */ { if(q && q.rem > 1 && secs > 0){ const u = Math.min(q.rem - 1, secs); q.rem -= u; secs -= u; } });
   state.speedupMin = secs / 60;
 }
 function grantReward(r){
@@ -3690,7 +3690,7 @@ function adminFinishTimers(){ if(!adminAllowed()) return;
   let n = 0;
   if(!(typeof resServerMode === 'function' && resServerMode())) [0, 1].forEach(i => { if(state.buildQueues[i]){ finishBuildTask(i); n++; } });   // R4.3c-2: en modo servidor las obras se aceleran con 💎
   TROOP_TYPES.forEach(cat => { if(state.trainQueues[cat]){ finishTrain(cat); n++; } });
-  if(state.research){ finishResearch(); n++; }
+  if(state.research && !(typeof techServerMode === 'function' && techServerMode())){ finishResearch(); n++; }   // R4.3d-2: en modo servidor la investigación se acelera con 💎
   if(state.techCooldowns){
     Object.keys(state.techCooldowns).forEach(k => {
       if(state.techCooldowns[k] > gameNow()){ state.techCooldowns[k] = 0; n++; }
@@ -3841,6 +3841,7 @@ function getResearchSkipGems(r){
 function finishResearch(){
   const r = state.research;
   if(!r) return;
+  if(typeof techServerMode === 'function' && techServerMode()){ techClaim(); return; }   // R4.3d-2: el SERVIDOR decide si ya terminó y sube el nivel
   state.research = null;
   const node = BRANCH_NODES.find(n => n.id === r.nodeId);
   if(!node) return;
@@ -3858,6 +3859,13 @@ async function skipResearch(){
   const gems = getResearchSkipGems(r);
   if((state.gems || 0) < gems){
     toast(`💎 Necesitas ${gems} diamantes para acelerar`);
+    return;
+  }
+  if(typeof techServerMode === 'function' && techServerMode()){   // R4.3d-2: el servidor calcula el precio, cobra los 💎 y termina la investigación
+    const sd = await techSkip();
+    if(!sd) return;
+    if(!sd.ok) toast(`⚠️ ${techErrorText(sd)}`);
+    saveState(); renderHUD(); techRefreshScreens();
     return;
   }
   if(!(await walletSpend(gems, 'speedup'))) return;
@@ -3900,6 +3908,20 @@ async function doResearchNode(nodeId, instant = false){
       toast(`💎 Necesitas ${gemCost} diamantes`);
       return;
     }
+  }
+  if(typeof techServerMode === 'function' && techServerMode()){   // R4.3d-2: el servidor comprueba requisitos, cobra recursos y 💎 en la misma operación
+    const sd = await techStart(nodeId, {instant});
+    if(!sd) return;
+    if(!sd.ok){
+      toast(`⚠️ ${techErrorText(sd)}`);
+      if(sd.error === 'insufficient_resources') openDepositFor(cost);
+      renderHUD(); techRefreshScreens();
+      return;
+    }
+    if(instant) toast(`⚡ ${node.name} Nv.${nextLv} completado al instante`);
+    else toast(`🔬 Investigando ${node.name} Nv.${nextLv} · ${fmtTime(sd.total || dur)}`);
+    saveState(); renderHUD(); renderTechScreen(); renderTechDetailModal();
+    return;
   }
   if(!(await resSpend('research', cost))) return;   // R4.3b: primero los recursos (servidor)
   if(state.research){ resRefund(cost); toast('⏳ Ya hay una investigación en curso: recursos devueltos'); renderHUD(); return; }   // algo cambió durante la espera

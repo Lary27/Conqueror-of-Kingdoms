@@ -16,7 +16,15 @@
                   buildSkip, buildUnlockRow2 y buildClaim (RPC build_start/build_skip/build_unlock_row2/build_claim). El servidor
                   cobra recursos y 💎, pone la hora de fin y sube el nivel; resApply copia cola (state.buildQueues), 2.ª fila
                   (state.row2Unlocked) y niveles (state.grid[i].bld/lv) del servidor. Sin sesión todo sigue local.
-   LÍMITE:        Los multiplicadores de investigación/héroes/títulos los informa el teléfono y el servidor los acota (R4.3d).
+   R4.3d-2:       INVESTIGACIÓN en el servidor. Con sesión y cuenta de investigación creada (techSynced), investigar/acelerar/
+                  terminar pasan por techStart, techSkip y techClaim (RPC research_start/research_skip/research_claim; techInit
+                  llama tech_get). El servidor comprueba requisitos, calcula coste y duración, cobra recursos y 💎, y reparte la
+                  producción en el instante exacto en que termina cada investigación. resApplyTech copia niveles (state.tech, y
+                  tier2Unlock…tier5Unlock desde army_t2…t5) e investigación en curso (state.research). Con tech del servidor,
+                  resMult informa SOLO héroes×títulos (sin investigación) y cap=1: el servidor ya usa los niveles oficiales.
+   LÍMITE:        Los multiplicadores de héroes/títulos los informa el teléfono y el servidor los acota. Los efectos de log_build,
+                  log_train, log_cap, log_heal, log_speed, march_cap, gath_* y la rama militar aún se aplican en el teléfono con
+                  el nivel oficial (el servidor no los usa para validar todavía).
                   Los Libros de guerra / Sellos de Bóveda siguen siendo locales. Un edificio que solo existía en el teléfono
                   (no en el servidor) se queda como está hasta que se mejore; el nivel que dice el servidor siempre gana.
    ──────────────────────────────────────────────────────────────────────── */
@@ -73,7 +81,15 @@ function resBaseCap(){
   return cap;
 }
 function resMult(){
-  const now = getProdRates(), base = resBaseRates(), m = {};
+  const m = {};
+  if(typeof techServerMode === 'function' && techServerMode()){
+    /* R4.3d-2: la investigación (prod_* y log_store) ya la calcula el SERVIDOR con los niveles oficiales:
+       aquí solo van héroes × títulos y la capacidad es 1 (si no, se contaría dos veces). */
+    RES.forEach(r => { m[r.id] = Math.max(1, Math.round((1 + getHeroSpecPct('prod_' + r.id) / 100) * (1 + titleMod('prod')) * 10000) / 10000); });
+    m.cap = 1;
+    return m;
+  }
+  const now = getProdRates(), base = resBaseRates();
   RES.forEach(r => { m[r.id] = base[r.id] > 0 ? Math.max(1, Math.round((now[r.id] / base[r.id]) * 10000) / 10000) : 1; });
   const bc = resBaseCap();
   m.cap = bc > 0 ? Math.max(1, Math.round((getMaxCap() / bc) * 10000) / 10000) : 1;
@@ -125,8 +141,45 @@ function resApplyBuild(data){
   if(changed){ try{ if(typeof renderMap === 'function') renderMap(); }catch(e){} }
 }
 
+/* ── R4.3d-2: copia al juego los niveles de investigación y la investigación en curso que dice el SERVIDOR ──
+      data.tech = null → ese jugador aún no tiene cuenta de investigación (modo antiguo): no se toca nada.
+      El nivel del servidor SIEMPRE gana (también si es más bajo que el local). Ignora respuestas más viejas (server_now). */
+let techSynced = false;
+const TECH_UNLOCKS = [['army_t2', 'tier2Unlock'], ['army_t3', 'tier3Unlock'], ['army_t4', 'tier4Unlock'], ['army_t5', 'tier5Unlock']];
+function techServerMode(){ return resReady() && techSynced; }
+function techRefreshScreens(){
+  try{
+    if(typeof techScreenOpen !== 'undefined' && techScreenOpen && typeof renderTechScreen === 'function') renderTechScreen();
+    if(typeof selectedTechId !== 'undefined' && selectedTechId && typeof renderTechDetailModal === 'function') renderTechDetailModal();
+  }catch(e){}
+}
+function resApplyTech(data){
+  if(!data || !data.tech || typeof data.tech !== 'object') return;
+  const t = data.server_now ? Date.parse(data.server_now) : 0;
+  if(t && t < resLastNow) return;
+  if(t) resLastNow = t;
+  const first = !techSynced; techSynced = true;
+  if(!state.tech || typeof state.tech !== 'object') state.tech = {};
+  BRANCH_NODES.forEach(n => {
+    const lv = Math.max(0, Math.min(Number(n.maxLv) || 50, Math.floor(Number(data.tech[n.id]) || 0)));
+    if((Number(state.tech[n.id]) || 0) !== lv) state.tech[n.id] = lv;
+  });
+  TECH_UNLOCKS.forEach(([nodeId, unlockId]) => { state.tech[unlockId] = Number(state.tech[nodeId]) || 0; });
+  if('research' in data){
+    const old = state.research, r = data.research;
+    state.research = (r && r.node) ? {nodeId: String(r.node), nextLv: Math.max(1, Math.floor(Number(r.target_lv) || 1)), rem: Math.max(0, Number(r.rem) || 0), total: Math.max(1, Number(r.total) || 1)} : null;
+    if(old && !state.research && !first){
+      const n = BRANCH_NODES.find(x => x.id === old.nodeId);
+      if(n && (Number(state.tech[old.nodeId]) || 0) >= old.nextLv) toast(`✅ ${n.name} Nv.${old.nextLv} completado`);
+    }
+    if(old && !state.research && first) console.warn('[res] investigación local sin registro en el servidor: descartada', old);
+  }
+  techRefreshScreens();
+}
+
 /* El servidor dice cuánto hay; encima se suman las ganancias aún sin confirmar (se ven al instante). */
 function resApply(data){
+  try{ resApplyTech(data); }catch(e){ console.warn('[res] tech', e && e.message); }
   if(!data || !data.res) return;
   const q = resQueuedSum();
   RES.forEach(r => { state.res[r.id] = Math.max(0, Math.floor(Number(data.res[r.id]) || 0) + (q[r.id] || 0)); });
@@ -322,12 +375,87 @@ async function buildClaim(){
   finally{ buildClaimBusy = false; }
 }
 
+/* ══════════ R4.3d-2 · INVESTIGACIÓN EN EL SERVIDOR ══════════
+   Misma idea que las obras: cada función devuelve la respuesta del servidor ({ok, error?, …}) o null si no hubo red.
+   El servidor calcula coste y duración; el teléfono solo informa reducciones de héroes/títulos (él las acota y suma
+   «Tiempo Investigación» con SUS niveles). */
+let techInitP = null, techRetry = true;   // techRetry: techInit aún no terminó bien por falta de red → se reintenta en el latido de 20 s
+function techSeedLevels(){
+  const levels = {};
+  BRANCH_NODES.forEach(n => { const v = Math.floor(Number(state.tech && state.tech[n.id]) || 0); if(v > 0) levels[n.id] = v; });
+  return levels;
+}
+/* Lee (y la 1.ª vez crea) la cuenta de investigación oficial. Va DESPUÉS de resInit. Si el servidor no la tiene
+   (SQL sin aplicar) o no hay red, el juego sigue en modo local como siempre. */
+function techInit(){
+  if(techInitP) return techInitP;
+  techInitP = (async () => {
+    await Promise.resolve();
+    try{
+      if(!resSession && window.COKAuth && window.COKAuth.ready){ try{ resSession = await window.COKAuth.ready; }catch(e){} }
+      if(!resReady()) return false;
+      techRetry = true;
+      if(!resSeeded && !(await resInit())) return false;   // la investigación se apoya en la cuenta de recursos
+      if(!techSynced){
+        const {data, error} = await resWithTimeout(window.COKAuth.client.rpc('tech_get', {p_server: resServer(), p_seed: {levels: techSeedLevels()}}));
+        if(error) throw error;
+        resApply(data);
+      }
+      if(techSynced){   // ya manda el servidor: se le avisa de los multiplicadores nuevos (sin investigación)
+        const {data, error} = await resWithTimeout(window.COKAuth.client.rpc('res_get', {p_server: resServer(), p_seed: {}, p_mult: resMult()}));
+        if(error) throw error;
+        resEpoch++; resApply(data);
+      }
+      techRetry = false;
+      return techSynced;
+    }catch(e){ console.warn('[res] techInit', e && e.message); techRetry = !resIsRejection(e); return false; }
+    finally{ techInitP = null; }
+  })();
+  return techInitP;
+}
+function techInfo(){
+  return {cost_red: Math.max(0, Math.min(0.4, getHeroSpecPct('research_cost') / 100)),
+          time_red: Math.max(0, Math.min(0.5, getHeroSpecPct('research_time') / 100 + titleMod('research')))};
+}
+function techErrorText(d){
+  const e = d && d.error;
+  const m = {
+    no_tech: 'Tu cuenta de investigación aún no está lista: espera un momento', max_level: 'Ya alcanzó su nivel máximo',
+    research_busy: 'Ya hay una investigación en curso. Solo puedes hacer una a la vez', no_research: 'No hay investigación que acelerar',
+    insufficient_resources: 'Recursos insuficientes', insufficient_gems: 'No tienes suficientes 💎'
+  };
+  if(e === 'locked'){
+    const n = {military: 'Completa antes toda la rama militar', parent: 'Completa antes la investigación anterior', node: 'Completa antes el desbloqueo anterior', warhall: 'Construye primero la Sala de Combate'};
+    return n[d.need] || 'Completa los requisitos de esta investigación';
+  }
+  return m[e] || 'El servidor no aceptó la investigación';
+}
+function techStart(nodeId, opts){
+  return resCall('research_start', {p_node: nodeId, p_info: techInfo(), p_instant: !!(opts && opts.instant)});
+}
+function techSkip(){ return resCall('research_skip', {}); }
+/* Confirma la investigación terminada. Silencioso (no molesta sin red) y con pausa de 4 s entre intentos. */
+let techClaimBusy = false, techClaimAt = 0;
+async function techClaim(){
+  if(techClaimBusy || resBusy || Date.now() - techClaimAt < 4000) return null;
+  techClaimBusy = true; techClaimAt = Date.now();
+  try{ const d = await resCall('research_claim', {}, true); if(d){ saveState(); renderHUD(); } return d; }
+  finally{ techClaimBusy = false; }
+}
+
+/* Latido de 20 s: reintenta la lectura inicial, envía ganancias pendientes y reintenta la cuenta de investigación si falló por red */
+function resRetryTick(){
+  if(document.hidden || resBusy) return;
+  if(!resSeeded) resInit();
+  else{ resDrain(); if(techRetry && !techSynced) techInit(); }
+}
+
 /* ── Arranque: misma sesión que auth.js ── */
 (function resBoot(){
   if(!window.COKAuth || !window.COKAuth.ready) return;
   window.COKAuth.ready.then(sess => {
     resSession = sess;
-    setInterval(() => { if(!document.hidden && !resBusy){ if(!resSeeded) resInit(); else resDrain(); } }, RES_CFG.retrySec * 1000);
+    setInterval(resRetryTick, RES_CFG.retrySec * 1000);
     setInterval(() => { if(!document.hidden) resRefresh(); }, RES_CFG.refreshSec * 1000);
     document.addEventListener('visibilitychange', () => { if(!document.hidden) resRefresh(); });
   }).catch(() => {});
