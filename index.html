@@ -1796,6 +1796,30 @@ body.tut-lock .chest-btn,body.tut-lock .pf-lvl{display:none!important}
   .pf-row3>*{padding:0 2px!important;font-size:8.5px!important;gap:1px}
   .pf-row3 b{font-size:8.5px}
 }
+/* ───────── 1.25 · ELEMENTOS «PRÓXIMAMENTE» RESTANTES DE LA IMAGEN (V17) ─────────
+   QUÉ ES:        Chip de Lingote y botón «+» en la barra de recursos, flecha ▲ junto al VIP, barra de experiencia bajo el avatar y cuenta atrás visual del Cofre. Todos abren «¡Disponible próximamente!» (sin mecánica).
+   EDITAR:        Tamaños aquí; textos en los openSideSoon de index.html.
+   REEMPLAZAR:    Cada marcador por su mecánica real cuando exista (Lingote en RES, nivel/EXP de jugador, cofre con temporizador real). */
+.res-dock#resBarTop .res-grid{grid-template-columns:repeat(5,minmax(0,1fr)) 30px;gap:4px}
+.res-dock#resBarTop .chip{padding:3px 3px;gap:2px}
+.res-dock#resBarTop .chip .top{gap:2px}
+.res-dock#resBarTop .chip .v{font-size:12.5px}
+.res-plus{width:30px;height:30px;padding:0;border-radius:9px;border:1.5px solid #6fa0ff;background:linear-gradient(180deg,#3b7bff,#1f4fc4);color:#fff;font-size:20px;font-weight:900;line-height:26px;cursor:pointer;box-shadow:0 2px 5px rgba(0,0,0,.5)}
+.chip-soon .v{opacity:.75}
+.chip:first-child .res-pop{left:0;transform:none}
+.chip[data-res="gold"] .res-pop{left:auto;right:0;transform:none}
+.pf-vip .vip-up{font-size:8px;color:#9be28f;margin-left:1px}
+.hd-av .pf-exp{position:absolute;left:18px;bottom:-5px;width:26px;height:10px;padding:0;border:0;background:transparent;cursor:pointer}
+.hd-av .pf-exp i{display:block;margin-top:3px;height:4px;border-radius:2px;background:rgba(255,255,255,.18);border:1px solid rgba(214,170,80,.7);box-sizing:border-box}
+.stage .chest-btn{width:62px}
+.chest-btn .ct{font-size:10px;font-variant-numeric:tabular-nums;letter-spacing:-.2px}
+body.tut-lock .pf-exp{display:none!important}
+.pf-row3>*{padding:0 3px!important;font-size:9px!important}
+.pf-row3 b{font-size:9px}
+.pf-row3{gap:3px}
+@media (max-width:340px){.pf-vip .vip-up{display:none}}
+@media (max-width:380px){.pf-row3{gap:2px}.pf-row3>*{padding:0 2px!important;font-size:8.5px!important}.pf-row3 b{font-size:8.5px}.pf-vip .vip-up{font-size:7px}}
+@media (max-width:340px){.pf-row3{gap:1px}.pf-row3>*{padding:0 2px!important;gap:1px}}
 </style>
 
 </head>
@@ -1817,6 +1841,7 @@ body.tut-lock .chest-btn,body.tut-lock .pf-lvl{display:none!important}
       <div class="hd-av">
         <button type="button" class="pf-btn" id="profileBtn" title="Perfil" onclick="openProfile()">👤</button>
         <button type="button" class="pf-lvl" id="topPlayerLvl" title="Nivel del castillo" onclick="openProfile()">1</button>
+        <button type="button" class="pf-exp" id="topExpBar" title="Experiencia de jugador (próximamente)" onclick="openSideSoon('⭐','Experiencia de jugador','Aquí verás tu barra de experiencia y tu nivel de jugador. Sus mecánicas llegarán en una próxima versión.')"><i></i></button>
       </div>
       <!-- V16b · PERFIL: avatar + .brand.pf-hud (nombre, poder, VIP + energía + 💎). La clase .brand se conserva: el toque x5 de Admin escucha ese contenedor. -->
       <div class="brand pf-hud">
@@ -1824,7 +1849,7 @@ body.tut-lock .chest-btn,body.tut-lock .pf-lvl{display:none!important}
         <div class="pf-row1"><span class="pf-name-top" id="topPlayerName">—</span></div>
         <div class="pf-row2"><button type="button" class="pw-chip" id="topPowerBtn" title="Poder total" onclick="openPowerBreakdown()">⚡ <b id="topPowerText">0</b></button></div>
         <div class="pf-row3">
-          <button type="button" class="pf-vip" id="topVipBtn" title="Sistema VIP (próximamente)" onclick="openVipSoon()">👑 VIP</button>
+          <button type="button" class="pf-vip" id="topVipBtn" title="Sistema VIP (próximamente)" onclick="openVipSoon()">👑 VIP<span class="vip-up">▲</span></button>
           <button type="button" class="en-chip" id="energyChip" title="Energía" onclick="openSheet('energy')">⚡<b id="topEnergy">200</b></button>
           <div class="gem-pill">💎<b id="topGems">50</b></div>
         </div>
@@ -1843,7 +1868,7 @@ body.tut-lock .chest-btn,body.tut-lock .pf-lvl{display:none!important}
       <div class="res-grid" id="resGrid"></div>
     </div>
   <main class="stage" id="stage">
-    <button type="button" class="chest-btn" id="chestBtn" title="Cofre" onclick="openSideSoon('🧰','Cofre de recompensas','Un cofre con cuenta atrás y recompensas. Sus mecánicas llegarán en una próxima versión.')"><span class="ico">🧰</span><span class="ct">Cofre</span></button>
+    <button type="button" class="chest-btn" id="chestBtn" title="Cofre" onclick="openSideSoon('🧰','Cofre de recompensas','Un cofre con cuenta atrás y recompensas. Sus mecánicas llegarán en una próxima versión.')"><span class="ico">🧰</span><span class="ct" id="chestTime">--:--:--</span></button>
     <aside class="queues-drawer" id="queuesDrawer">
       <div class="queues-panel" id="queuesPanelContent"></div>
       <button type="button" class="drawer-toggle-btn" id="drawerToggleBtn" data-t-title="drawer_title"><span class="qd-foot-t" id="qdFootText">Cola de construcción: 0/1</span><span class="qd-chev" id="qdChev">⌃</span></button>
@@ -3764,15 +3789,17 @@ function renderHUD(){
 
   // las tarjetas de recursos se crean una vez y luego solo se actualizan (sin parpadeos ni toques perdidos)
   const grid = $('#resGrid');
-  if(grid.children.length !== RES.length){
-    grid.innerHTML = RES.map(r => `
+  if(grid.querySelectorAll('.chip[data-res]').length !== RES.length || !grid.querySelector('[data-soon]')){
+    // V17: además de los recursos reales hay un chip de Lingote y un botón «+» que solo muestran «Próximamente» (sin mecánica todavía)
+    const soonChip = `<div class="chip chip-soon" data-soon="ingot"><div class="top"><span>🔩</span><span class="v">0</span></div></div>`;
+    grid.innerHTML = RES.map(r => (r.id === 'gold' ? soonChip : '') + `
       <div class="chip" data-res="${r.id}">
         <div class="top"><span>${r.ico}</span><span class="v">0</span></div>
         <div class="res-pop"><span class="rate">+0/s</span><span class="capline" title="Capacidad máxima del almacén: protege tus recursos ante ataques enemigos">🛡️ Protegido: <b>0</b></span></div>
-      </div>`).join('');
+      </div>`).join('') + `<button type="button" class="res-plus" data-soon="plus" title="Conseguir recursos (próximamente)">+</button>`;
   }
   RES.forEach((r, i) => {
-    const chip = grid.children[i];
+    const chip = grid.querySelector(`.chip[data-res="${r.id}"]`);
     const cur = state.res[r.id] || 0;
     const full = cur >= cap;
     chip.classList.toggle('full', full);
@@ -5486,12 +5513,21 @@ $('#openBagsBtn').addEventListener('click', () => openDeposit());
   const grid = document.getElementById('resGrid'); let tm = 0;
   function closeAll(){ grid.querySelectorAll('.chip.open').forEach(c => c.classList.remove('open')); clearTimeout(tm); }
   grid.addEventListener('click', ev => {
+    const soon = ev.target.closest('[data-soon]');
+    if(soon){ ev.stopPropagation(); closeAll(); if(soon.dataset.soon === 'ingot') openSideSoon('🔩','Lingote','Un nuevo recurso para fortalecer tu reino. Su producción y sus usos llegarán en una próxima versión.'); else openSideSoon('➕','Conseguir recursos','Aquí podrás conseguir más recursos. Sus mecánicas llegarán en una próxima versión.'); return; }
     const chip = ev.target.closest('.chip'); if(!chip) return;
     ev.stopPropagation();
     const was = chip.classList.contains('open'); closeAll();
     if(!was){ chip.classList.add('open'); tm = setTimeout(closeAll, 4000); }
   });
   document.addEventListener('click', closeAll);
+})();
+// V17: cuenta atrás VISUAL del Cofre (marcador): segundos hasta la próxima marca de 4 h del reloj del dispositivo. Sin recompensa ni guardado; reemplazar cuando exista la mecánica real del cofre.
+(function(){
+  const el = document.getElementById('chestTime'); if(!el) return;
+  const p2 = n => String(n).padStart(2, '0');
+  function tick(){ const d = new Date(), left = 4 * 3600 - ((d.getHours() % 4) * 3600 + d.getMinutes() * 60 + d.getSeconds()); el.textContent = p2(Math.floor(left / 3600)) + ':' + p2(Math.floor(left % 3600 / 60)) + ':' + p2(left % 60); }
+  tick(); setInterval(tick, 1000);
 })();
 $('#drawerToggleBtn').addEventListener('click', toggleQueuesDrawer);
 queuesDrawerOpen = true;   // V8: el panel de actividades arranca abierto (como la imagen de referencia); el pie lo contrae
