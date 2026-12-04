@@ -6,8 +6,8 @@
 ## Resumen
 
 - **Estado:** en curso.
-- **Último bloque completado:** M3D-0 (4 dic 2026, Claude). Informe: `AUDITORIA_MUNDO_3D_M3D-0.md`.
-- **Siguiente bloque:** M3D-1 — Renderizador 3D aislado con el GLB de prueba.
+- **Último bloque completado:** M3D-1 (4 dic 2026, Claude). Antes: M3D-0 (`AUDITORIA_MUNDO_3D_M3D-0.md`).
+- **Siguiente bloque:** M3D-2 — Cámara 3D y gestos móviles.
 - **Activo disponible:** un GLB de castillo básico/nivel 1, aportado por el dueño.
 - **Activos que faltan:** GLB de las etapas 2–6 y modelos de los demás edificios. No se consideran existentes hasta recibirlos.
 - **Decisión del dueño:** castillo principal y murallas en posiciones fijas; el jugador escoge dónde colocar los demás edificios (botón 🔨, vista previa verde/roja, girar/construir/✕).
@@ -19,7 +19,7 @@
 ## Lista de control
 
 - [x] M3D-0 Auditoría técnica y contrato del mundo 3D (4 dic 2026, Claude)
-- [ ] M3D-1 Renderizador 3D aislado con el GLB de prueba
+- [x] M3D-1 Renderizador 3D aislado con el GLB de prueba (4 dic 2026, Claude)
 - [ ] M3D-2 Cámara 3D y gestos móviles
 - [ ] M3D-3 Terreno ampliado, cuadrícula y celdas mayores
 - [ ] M3D-4 Castillo fijo: integración del modelo base
@@ -38,6 +38,16 @@
 - **No realizadas:** Android real, GitHub Pages, Supabase real, medición de FPS/memoria.
 - **Decisiones del dueño recibidas (4 dic 2026):** vista de frente; terreno/cuadrícula más grandes con los edificios; construcción libre con 🔨; Supabase autorizado en M3D-6; modelo de Sloyd CC BY 4.0 (anónimo). Ver `PLAN_MUNDO_3D.md` §0 y `CREDITOS_MODELOS_3D.md`. Por confirmar: tamaño de la nueva cuadrícula (M3D-3).
 - **Siguiente:** M3D-1.
+
+### M3D-1 — COMPLETADO (4 dic 2026, Claude)
+- **Archivos:** `world3d.js` (nuevo, módulo ES aislado), `vendor/three/` (nuevo: `three.module.min.js` r160, `GLTFLoader.js`, `BufferGeometryUtils.js` y `LICENSE-three.txt`; los dos .js de ejemplos solo cambian sus rutas de importación a relativas), `index.html` (SOLO 2 líneas: comentario guía + `<script type="module" src="world3d.js">` después de `admin.js`).
+- **Cómo probarlo:** abrir el juego con `?m3d=1` al final de la dirección → aparece el botón «🧊 3D» (izquierda, bajo la cabecera). Un toque muestra el castillo en 3D; «🗺️ 2D» vuelve al mapa de siempre. Sin `?m3d=1` no aparece nada y no se descarga Three.js.
+- **Qué hace:** carga Three.js y el GLB solo al pulsar; escala el modelo a 3×3 celdas (huella ≤ 90 %, base en y=0), cámara fija de frente (inclinación 55°, FOV 35°), luz suave; el mapa 2D solo se oculta. El GLB se descarga una sola vez. Si falla WebGL, la descarga o se pierde el contexto, vuelve solo al 2D con aviso. Los toques sobre el 3D no mueven el mapa 2D oculto.
+- **Hallazgo:** el castillo mira de frente a la cámara (la puerta queda hacia el sur/+z), sin necesidad de girarlo; escala del modelo real resuelta.
+- **Pruebas ejecutadas (Chromium sin pantalla con WebGL por software, Playwright):** sin bandera no hay botón ni se pide Three; con bandera el 3D se muestra (canvas 390×630), vuelve al 2D, reabre pidiendo el GLB una sola vez; con el GLB bloqueado vuelve al 2D sin quedarse bloqueado; captura revisada visualmente; `node --check world3d.js`; las 7 pruebas Node existentes siguen en verde. Solo aparecieron avisos de rendimiento del driver de software.
+- **No realizadas:** Android real, FPS/memoria, arranque del `index.html` completo en navegador (el entorno no alcanza Supabase/CDN; se probó el módulo con una página mínima que imita `#viewport`/`#world`), GitHub Pages.
+- **Límites conocidos:** el castillo es fijo (no sigue aún el nivel real: M3D-4/5); cámara sin gestos (M3D-2); terreno verde provisional (M3D-3); la textura de 2,6 MB (2048²) no se redujo todavía (M3D-8); crédito dentro del juego pendiente (`CREDITOS_MODELOS_3D.md`).
+- **Siguiente:** M3D-2.
 
 ## Dependencias y límites
 
