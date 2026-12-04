@@ -7,6 +7,10 @@
                   sin repetir). Si el servidor da menos, el espejo se corrige solo. Editar localStorage ya no sirve:
                   el saldo se vuelve a leer del servidor al entrar y cada pocos minutos.
    R4.4a:         walletClaim(clave, importeVisible, periodo?) = recompensas de catálogo: el SERVIDOR pone el importe y comprueba requisitos (RPC reward_claim).
+   R4.4b:         walletProgress('campaign'|'tower', n, importeVisible) = «gané la etapa/nivel n»: el SERVIDOR valida el orden (n ≤ superado+1), el ritmo (tiempo mínimo)
+                  y pone el importe (RPC progress_win). El progreso oficial (etapa de campaña / nivel de torre superados) vive en player_progress y se copia a
+                  state.campaign.cleared / state.adventure.cleared (progressInit, solo si no hay victorias pendientes de confirmar). Va por la MISMA cola que las
+                  demás ganancias, así el primer Jefe (boss:n) siempre llega después de la victoria que lo desbloquea.
    ✏️ EDITAR:      WALLET_CFG (intervalos). Los topes y motivos están en la tabla wallet_rules de Supabase (se editan con SQL).
    🔁 REEMPLAZAR:  El archivo completo. Si lo quitas, los botones de gasto dejan de funcionar (game.js los llama).
    ↕️ MOVER:       Después de sync.js y antes del boot.
@@ -15,7 +19,7 @@
    ──────────────────────────────────────────────────────────────────────── */
 const WALLET_CFG = {retrySec: 20, refreshSec: 120, initTimeoutMs: 8000, maxQueue: 60};
 
-let walletSession = null, walletSeeded = false, walletBusy = false, walletDrainP = null;
+let walletSession = null, walletSeeded = false, walletBusy = false, walletDrainP = null, progressSeeded = false, progressInitP = null;
 
 function walletReady(){ return !!(window.COKAuth && window.COKAuth.client && walletSession && walletSession.user && walletSession.server); }
 function walletServer(){ return String(walletSession.server.id); }
@@ -43,6 +47,7 @@ async function walletInit(){
     walletSeeded = true;
     walletApply(data.gems);
     walletDrain();
+    progressInit();   // R4.4b: progreso oficial de campaña/torre (no bloquea el arranque)
     return true;
   }catch(e){ console.warn('[wallet] init', e && e.message); return false; }
 }
@@ -57,6 +62,44 @@ async function walletRefresh(){
     if(error) throw error;
     walletApply(data.gems);
   }catch(e){ console.warn('[wallet] refresh', e && e.message); }
+  progressInit();   // R4.4b: vuelve a leer el progreso oficial (solo si no hay victorias pendientes)
+}
+
+/* ── R4.4b · Progreso oficial de campaña y torre ──
+   progress_get crea la fila la 1.ª vez (un jugador normal conserva como máximo camp_seed_max / tower_seed_max; admins sin tope) y devuelve
+   {camp_cleared, tower_cleared}. El valor del servidor MANDA: se copia a state.campaign.cleared y state.adventure.cleared, salvo que haya
+   victorias aún sin confirmar en la cola (entonces se espera, para no borrar un avance recién ganado). ── */
+function progressPending(){ return walletQueue().some(q => q.kind === 'progress'); }
+function progressApply(data){
+  if(!data || progressPending()) return;
+  let changed = false;
+  try{
+    const C = ensureCampaignState(), A = ensureAdventureState();
+    if(Number.isFinite(Number(data.camp_cleared)) && C.cleared !== Number(data.camp_cleared)){ C.cleared = Number(data.camp_cleared); changed = true; }
+    if(Number.isFinite(Number(data.tower_cleared)) && A.cleared !== Number(data.tower_cleared)){ A.cleared = Number(data.tower_cleared); changed = true; }
+  }catch(e){}
+  if(changed){
+    try{ saveState(); renderHUD(); }catch(e){}
+    try{ if(campaignUI.open) renderCampaignScreen(); }catch(e){}
+    try{ if(adventureUI.open) renderAdventureScreen(); }catch(e){}
+  }
+}
+function progressInit(){
+  if(progressInitP) return progressInitP;
+  progressInitP = (async () => {
+    try{
+      if(!walletReady()) return false;
+      let seed = {camp: 0, tower: 0};
+      try{ seed = {camp: ensureCampaignState().cleared, tower: ensureAdventureState().cleared}; }catch(e){}
+      const {data, error} = await window.COKAuth.client.rpc('progress_get', {p_server: walletServer(), p_seed: seed});
+      if(error) throw error;
+      progressSeeded = true;
+      progressApply(data);
+      return true;
+    }catch(e){ console.warn('[progress] init', e && e.message); return false; }
+    finally{ progressInitP = null; }
+  })();
+  return progressInitP;
 }
 
 /* ── Ganar 💎: se ve al instante y se confirma en el servidor (cola persistente, sin duplicados por ref) ── */
@@ -91,6 +134,21 @@ function walletClaim(key, amount, period){
   return amount;
 }
 
+/* ── R4.4b · «Gané la etapa/nivel n»: el teléfono solo informa el número. El SERVIDOR comprueba que no te saltaste etapas (n ≤ superado+1),
+      que pasó el tiempo mínimo desde la victoria anterior, calcula el importe (campaña 10+2n, torre 20·n; repetición ×0.25), paga y
+      actualiza el progreso oficial. 'amount' es solo lo que se ve al instante: el saldo oficial lo corrige al confirmar. Sin sesión: local. ── */
+function walletProgress(kind, n, amount){
+  amount = Math.floor(Number(amount) || 0);
+  if(amount > 0) state.gems = (state.gems || 0) + amount;
+  if(!walletReady()) return amount;   // sin sesión (pruebas locales): queda solo en local
+  const q = walletQueue();
+  q.push({kind: 'progress', pk: kind === 'tower' ? 'tower' : 'campaign', n: Math.max(1, Math.floor(Number(n) || 1)), reason: 'progress', ref: walletRid(), amount: Math.max(1, amount)});
+  if(q.length > WALLET_CFG.maxQueue) q.splice(0, q.length - WALLET_CFG.maxQueue);
+  try{ saveState(); }catch(e){}
+  walletDrain();
+  return amount;
+}
+
 /* ── Envía las ganancias pendientes al servidor, una a una y en orden ── */
 function walletDrain(){
   if(walletDrainP) return walletDrainP;
@@ -100,8 +158,11 @@ function walletDrain(){
       while(walletReady() && walletSeeded && walletQueue().length){
         const q = walletQueue()[0];
         let res;
+        if(q.kind === 'progress' && !progressSeeded && !(await progressInit())) break;   // R4.4b: sin progreso oficial aún: se reintenta luego
         try{ res = q.kind === 'claim'   // R4.4a: recompensa de catálogo (importe y ref los pone el servidor)
                 ? await window.COKAuth.client.rpc('reward_claim', {p_server: walletServer(), p_key: q.key, p_period: q.period})
+                : q.kind === 'progress'   // R4.4b: victoria de campaña/torre (orden, ritmo e importe los valida el servidor; q.ref = id único del suceso)
+                ? await window.COKAuth.client.rpc('progress_win', {p_server: walletServer(), p_kind: q.pk, p_n: q.n, p_rid: q.ref})
                 : await window.COKAuth.client.rpc('wallet_earn', {p_server: walletServer(), p_reason: q.reason, p_amount: q.amount, p_ref: q.ref}); }
         catch(e){ break; }   // sin red: se reintenta luego
         if(res.error){
@@ -112,9 +173,17 @@ function walletDrain(){
           try{ saveState(); renderHUD(); }catch(e){}
           continue;
         }
+        if(q.kind === 'progress' && res.data && res.data.error === 'no_progress'){ progressSeeded = false; break; }   // aún sin fila de progreso: se crea y se reintenta
         walletQueue().shift();
-        walletApply(res.data.gems);
+        if(res.data.gems != null) walletApply(res.data.gems);
         if(q.kind === 'claim' && res.data.ok === false){ console.warn('[wallet] claim no aprobado', q.key, res.data.error); try{ toast('⚠️ El servidor no aprobó esa recompensa'); }catch(e){} }
+        if(q.kind === 'progress'){   // R4.4b: el progreso oficial manda (se copia al juego cuando no queden victorias pendientes)
+          if(res.data.ok === false){
+            console.warn('[progress] no aprobado', q.pk, q.n, res.data.error);
+            try{ toast(res.data.error === 'too_soon' ? '⚠️ Victorias demasiado seguidas: esa no dio 💎' : '⚠️ El servidor no aprobó ese progreso'); }catch(e){}
+          }
+          progressApply(res.data);
+        }
       }
     }finally{ walletDrainP = null; }
   })();

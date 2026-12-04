@@ -1390,14 +1390,14 @@ function campaignFinish(won){
     if(first) C.cleared = n;
     C.wins++;
     const gems = Math.round((10 + 2 * n) * (first ? 1 : 0.25));
-    walletEarn(gems, 'campaign_stage'); parts.push(`+${gems} 💎`);
+    walletProgress('campaign', n, gems); parts.push(`+${gems} 💎`);   // R4.4b: el servidor valida el orden y el ritmo y pone el importe (10+2n, ×0.25 si repites)
     const xpWin = Math.round(campaignXpFor(n) * (first ? 1 : HERO_XP_CFG.sweepFrac));
     b.allies.forEach(a => grantHeroXp(a.heroId, xpWin)); parts.push(`+${fmtNum(xpWin)} EXP/héroe`);
     if(st.boss && !C.bossClaimed[n]){
       C.bossClaimed[n] = true;
       const r = addHeroFragments(st.boss.hero, CAMPAIGN_CFG.bossFragments);
       parts.push(`+${CAMPAIGN_CFG.bossFragments} 🧩 fragmentos de ${heroName(st.boss.hero)}${r.unlocked ? ' (¡héroe desbloqueado!)' : ''}`);
-      walletClaim('boss:' + n, 50);   // R4.4a: el servidor pone el importe parts.push('+50 💎 (primer Jefe)');
+      walletClaim('boss:' + n, 50); parts.push('+50 💎 (primer Jefe)');   // R4.4a: el servidor pone el importe; R4.4b: y solo si ya ve esa etapa superada
     }
     if(first) parts.push('¡Camino abierto!');
   }else{
@@ -1988,7 +1988,7 @@ function finishAdventureBattle(won){
     if(first) A.cleared = lv;
     const gems = C.gemsPerLevel * lv * (first ? 1 : 0.25) | 0, tomes = Math.max(1, Math.round(C.tomesPerLevel * lv * (first ? 1 : 0.25)));
     ensureSummonState();
-    walletEarn(gems, 'tower_level');
+    walletProgress('tower', lv, gems);   // R4.4b: el servidor valida el orden y el ritmo y pone el importe (20·nivel, ×0.25 si repites)
     state.items.valor_tome = (state.items.valor_tome || 0) + tomes;
     const hid = allies[Math.floor(Math.random() * allies.length)].heroId, fq = 1 + Math.floor(lv / 3);
     addHeroFragments(hid, fq);
