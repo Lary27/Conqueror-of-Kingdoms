@@ -6,8 +6,8 @@
 ## Resumen
 
 - **Estado:** en curso.
-- **Último bloque completado:** M3D-1 (4 dic 2026, Claude). Antes: M3D-0 (`AUDITORIA_MUNDO_3D_M3D-0.md`).
-- **Siguiente bloque:** M3D-2 — Cámara 3D y gestos móviles.
+- **Último bloque completado:** M3D-2 (4 dic 2026, Claude). Antes: M3D-1 y M3D-0.
+- **Siguiente bloque:** M3D-3 — Terreno ampliado, cuadrícula y celdas mayores.
 - **Activo disponible:** un GLB de castillo básico/nivel 1, aportado por el dueño.
 - **Activos que faltan:** GLB de las etapas 2–6 y modelos de los demás edificios. No se consideran existentes hasta recibirlos.
 - **Decisión del dueño:** castillo principal y murallas en posiciones fijas; el jugador escoge dónde colocar los demás edificios (botón 🔨, vista previa verde/roja, girar/construir/✕).
@@ -20,7 +20,7 @@
 
 - [x] M3D-0 Auditoría técnica y contrato del mundo 3D (4 dic 2026, Claude)
 - [x] M3D-1 Renderizador 3D aislado con el GLB de prueba (4 dic 2026, Claude)
-- [ ] M3D-2 Cámara 3D y gestos móviles
+- [x] M3D-2 Cámara 3D y gestos móviles (4 dic 2026, Claude)
 - [ ] M3D-3 Terreno ampliado, cuadrícula y celdas mayores
 - [ ] M3D-4 Castillo fijo: integración del modelo base
 - [ ] M3D-5 Sistema de seis etapas visuales del castillo
@@ -48,6 +48,14 @@
 - **No realizadas:** Android real, FPS/memoria, arranque del `index.html` completo en navegador (el entorno no alcanza Supabase/CDN; se probó el módulo con una página mínima que imita `#viewport`/`#world`), GitHub Pages.
 - **Límites conocidos:** el castillo es fijo (no sigue aún el nivel real: M3D-4/5); cámara sin gestos (M3D-2); terreno verde provisional (M3D-3); la textura de 2,6 MB (2048²) no se redujo todavía (M3D-8); crédito dentro del juego pendiente (`CREDITOS_MODELOS_3D.md`).
 - **Siguiente:** M3D-2.
+
+### M3D-2 — COMPLETADO (4 dic 2026, Claude)
+- **Archivos:** solo `world3d.js` (más estado/historial/CLAUDE.md). `index.html` y `vendor/` sin cambios respecto a M3D-1.
+- **Qué hace:** un dedo (o ratón) arrastra y el mapa SIGUE al dedo en las 4 direcciones (el punto agarrado queda bajo el dedo, calculado con un rayo contra el suelo); dos dedos = zoom (separar acerca, juntar aleja); rueda del ratón = zoom. **La orientación de la cámara nunca cambia** (sin giro ni órbita; inclinación 55° y rumbo fijos). Límites: punto de mira ±30 unidades (provisional hasta M3D-3), distancia 18–80. Toque corto (≤6 px) lanza el evento `world3d:tap` con la celda tocada (`r`, `c`, `idx`; aún NO abre ventanas: se conectará con `onPlotClick` en M3D-4/6). Se respeta el bloqueo del tutorial (`isTutLocked()`). Se dibuja solo cuando algo cambia. Los gestos no llegan al mapa 2D oculto. `World3D.center()` recentra.
+- **Pruebas ejecutadas (Chromium sin pantalla, eventos táctiles reales por CDP, WebGL por software):** deslizar izquierda/derecha/arriba/abajo mueve el punto de mira en el sentido esperado; el vector de dirección de la cámara es idéntico antes y después de mover (sin giro); límite de desplazamiento; pellizco acerca/aleja con topes; rueda con topes; arrastre con ratón; toque devuelve la celda correcta (centro = r7,c7, idx 112); un arrastre no genera toque; un pellizco no genera toque falso (error encontrado y corregido durante la prueba); ningún `pointerdown` llega a `#viewport`; sin errores de JavaScript; `node --check`; las 7 pruebas Node existentes en verde.
+- **No realizadas:** Android real (sensación, sensibilidad y velocidad del pellizco con dedos reales), choque con ventanas/HUD del juego completo (la prueba usó una página mínima), tutorial real.
+- **Límites conocidos:** la sensibilidad del zoom está sin ajustar con un teléfono real (`camMinDist/camMaxDist/panLimit` en `W3D_CFG`); el terreno sigue siendo provisional.
+- **Siguiente:** M3D-3.
 
 ## Dependencias y límites
 
