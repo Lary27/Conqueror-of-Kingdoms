@@ -4975,7 +4975,7 @@ function campaignSweep(n, times){
     if(Math.random() < SWEEP_CFG.tomeChance) tot.tomes++;
     if(st.boss && Math.random() < SWEEP_CFG.bossFragChance) tot.frags += SWEEP_CFG.bossFragQty;
   }
-  walletEarn(tot.gems, 'sweep');
+  walletSweep(n, times, tot.gems);   // R4.4c: el servidor valida etapa superada, lote, tope diario e importe
   state.items.valor_tome = (state.items.valor_tome || 0) + tot.tomes;
   squad.forEach(id => grantHeroXp(id, tot.xp));
   if(tot.frags > 0) addHeroFragments(st.boss.hero, tot.frags);

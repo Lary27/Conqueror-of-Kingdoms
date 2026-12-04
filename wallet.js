@@ -11,10 +11,12 @@
                   y pone el importe (RPC progress_win). El progreso oficial (etapa de campaña / nivel de torre superados) vive en player_progress y se copia a
                   state.campaign.cleared / state.adventure.cleared (progressInit, solo si no hay victorias pendientes de confirmar). Va por la MISMA cola que las
                   demás ganancias, así el primer Jefe (boss:n) siempre llega después de la victoria que lo desbloquea.
+   R4.4c:         walletSweep(etapa, veces, importeVisible) = «barrí la etapa n, t veces»: el SERVIDOR exige etapa ya superada (según su progreso), lote 1 o 10,
+                  cuenta el tope diario de barridas y pone el importe (RPC progress_sweep). Usa la misma cola que el progreso (kind 'sweep').
    ✏️ EDITAR:      WALLET_CFG (intervalos). Los topes y motivos están en la tabla wallet_rules de Supabase (se editan con SQL).
    🔁 REEMPLAZAR:  El archivo completo. Si lo quitas, los botones de gasto dejan de funcionar (game.js los llama).
    ↕️ MOVER:       Después de sync.js y antes del boot.
-   ⛔ NO TOCAR:    Nombres de RPC (wallet_get / wallet_spend / wallet_earn / wallet_admin_grant / reward_claim: coinciden con
+   ⛔ NO TOCAR:    Nombres de RPC (wallet_get / wallet_spend / wallet_earn / wallet_admin_grant / reward_claim / progress_win / progress_sweep: coinciden con
                   supabase_reino_r4_1.sql) y state.walletQueue (ganancias pendientes de confirmar; se guardan con la partida).
    ──────────────────────────────────────────────────────────────────────── */
 const WALLET_CFG = {retrySec: 20, refreshSec: 120, initTimeoutMs: 8000, maxQueue: 60};
@@ -149,6 +151,21 @@ function walletProgress(kind, n, amount){
   return amount;
 }
 
+/* ── R4.4c · «Barrí la etapa n, t veces»: el teléfono solo informa etapa y veces. El SERVIDOR comprueba que la etapa ya está superada en SU progreso,
+      que t es 1 o 10, que no se pasó del tope diario de barridas, calcula el importe y paga. 'amount' es solo lo que se ve al instante: el saldo
+      oficial lo corrige al confirmar (si el servidor rechaza, se revierte). Sin sesión: local. ── */
+function walletSweep(stage, times, amount){
+  amount = Math.floor(Number(amount) || 0);
+  if(amount > 0) state.gems = (state.gems || 0) + amount;
+  if(!walletReady()) return amount;   // sin sesión (pruebas locales): queda solo en local
+  const q = walletQueue();
+  q.push({kind: 'sweep', n: Math.max(1, Math.floor(Number(stage) || 1)), times: Math.max(1, Math.floor(Number(times) || 1)), reason: 'sweep', ref: walletRid(), amount: Math.max(1, amount)});
+  if(q.length > WALLET_CFG.maxQueue) q.splice(0, q.length - WALLET_CFG.maxQueue);
+  try{ saveState(); }catch(e){}
+  walletDrain();
+  return amount;
+}
+
 /* ── Envía las ganancias pendientes al servidor, una a una y en orden ── */
 function walletDrain(){
   if(walletDrainP) return walletDrainP;
@@ -158,11 +175,14 @@ function walletDrain(){
       while(walletReady() && walletSeeded && walletQueue().length){
         const q = walletQueue()[0];
         let res;
-        if(q.kind === 'progress' && !progressSeeded && !(await progressInit())) break;   // R4.4b: sin progreso oficial aún: se reintenta luego
+        const isProg = q.kind === 'progress' || q.kind === 'sweep';   // R4.4c: los barridos necesitan el progreso oficial igual que las victorias
+        if(isProg && !progressSeeded && !(await progressInit())) break;   // R4.4b: sin progreso oficial aún: se reintenta luego
         try{ res = q.kind === 'claim'   // R4.4a: recompensa de catálogo (importe y ref los pone el servidor)
                 ? await window.COKAuth.client.rpc('reward_claim', {p_server: walletServer(), p_key: q.key, p_period: q.period})
                 : q.kind === 'progress'   // R4.4b: victoria de campaña/torre (orden, ritmo e importe los valida el servidor; q.ref = id único del suceso)
                 ? await window.COKAuth.client.rpc('progress_win', {p_server: walletServer(), p_kind: q.pk, p_n: q.n, p_rid: q.ref})
+                : q.kind === 'sweep'   // R4.4c: barrido (etapa superada, lote, tope diario e importe los valida el servidor)
+                ? await window.COKAuth.client.rpc('progress_sweep', {p_server: walletServer(), p_stage: q.n, p_times: q.times, p_rid: q.ref})
                 : await window.COKAuth.client.rpc('wallet_earn', {p_server: walletServer(), p_reason: q.reason, p_amount: q.amount, p_ref: q.ref}); }
         catch(e){ break; }   // sin red: se reintenta luego
         if(res.error){
@@ -173,7 +193,7 @@ function walletDrain(){
           try{ saveState(); renderHUD(); }catch(e){}
           continue;
         }
-        if(q.kind === 'progress' && res.data && res.data.error === 'no_progress'){ progressSeeded = false; break; }   // aún sin fila de progreso: se crea y se reintenta
+        if(isProg && res.data && res.data.error === 'no_progress'){ progressSeeded = false; break; }   // aún sin fila de progreso: se crea y se reintenta
         walletQueue().shift();
         if(res.data.gems != null) walletApply(res.data.gems);
         if(q.kind === 'claim' && res.data.ok === false){ console.warn('[wallet] claim no aprobado', q.key, res.data.error); try{ toast('⚠️ El servidor no aprobó esa recompensa'); }catch(e){} }
@@ -181,6 +201,13 @@ function walletDrain(){
           if(res.data.ok === false){
             console.warn('[progress] no aprobado', q.pk, q.n, res.data.error);
             try{ toast(res.data.error === 'too_soon' ? '⚠️ Victorias demasiado seguidas: esa no dio 💎' : '⚠️ El servidor no aprobó ese progreso'); }catch(e){}
+          }
+          progressApply(res.data);
+        }
+        if(q.kind === 'sweep'){   // R4.4c
+          if(res.data.ok === false){
+            console.warn('[sweep] no aprobado', q.n, q.times, res.data.error);
+            try{ toast(res.data.error === 'sweep_limit' ? '⚠️ Límite diario de barridas: esa no dio 💎' : '⚠️ El servidor no aprobó esa barrida'); }catch(e){}
           }
           progressApply(res.data);
         }
