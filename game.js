@@ -1397,7 +1397,7 @@ function campaignFinish(won){
       C.bossClaimed[n] = true;
       const r = addHeroFragments(st.boss.hero, CAMPAIGN_CFG.bossFragments);
       parts.push(`+${CAMPAIGN_CFG.bossFragments} 🧩 fragmentos de ${heroName(st.boss.hero)}${r.unlocked ? ' (¡héroe desbloqueado!)' : ''}`);
-      walletEarn(50, 'campaign_stage', 'boss:' + n); parts.push('+50 💎 (primer Jefe)');
+      walletClaim('boss:' + n, 50);   // R4.4a: el servidor pone el importe parts.push('+50 💎 (primer Jefe)');
     }
     if(first) parts.push('¡Camino abierto!');
   }else{
@@ -1608,7 +1608,7 @@ function claimHeroStory(id, k){
   if(!heroChapterUnlocked(id, k)) return toast(`🔒 Alcanza ★${k + 1} para desbloquear este capítulo`);
   if(r.story[k]) return toast('✅ Capítulo ya reclamado');
   r.story[k] = true;
-  walletEarn(HERO_STORY_GEMS[k], 'hero_story', 'story:' + id + ':' + k);
+  walletClaim('story:' + id + ':' + k, HERO_STORY_GEMS[k]);   // R4.4a: el servidor pone el importe
   saveState(); renderHUD(); refreshHeroModal();
   toast(`📖 ${heroName(id)} · Capítulo ${k + 1}: +${HERO_STORY_GEMS[k]} 💎`);
 }
@@ -1913,7 +1913,7 @@ function tutClaim(){
   const t = state.tutorial, st = tutStepDef();
   if(!t || !t.active || t.phase !== 'claim') return;
   if(st.reward) resEarn(st.reward, 'quest_reward', 'tut:' + t.step);   // R4.3b: el servidor valida la recompensa
-  if(st.gems) walletEarn(st.gems, 'quest_reward', 'tut:' + t.step);
+  if(st.gems) walletClaim('tut:' + t.step, st.gems);   // R4.4a: el servidor pone el importe
   toast('🎁 Recompensa reclamada');
   t.step++; t.msg = 0; t.phase = 'dialog';
   if(t.step >= CONFIG.tutorial.steps.length){ t.active = false; }
@@ -3572,7 +3572,7 @@ function claimQuest(id){
   if(q.period === 'daily') st.dayClaimed.push(id);
   else if(q.period === 'weekly') st.weekClaimed.push(id);
   else state.claimedQuests.push(id);
-  walletEarn(q.gems || 0, 'quest_reward');
+  walletClaim('q:' + id, q.gems || 0, q.period === 'daily' ? periodKeys().day : q.period === 'weekly' ? periodKeys().week : null);   // R4.4a: el servidor pone el importe y comprueba requisitos; diarias/semanales con su día/lunes
   (q.bags || []).forEach(([rid, sz]) => addBag(rid, sz, 1));
   saveState();
   toast(`🎁 ${q.gems ? `+${q.gems} 💎` : '¡Recompensa!'}${q.bags && q.bags.length ? ` · ${q.bags.length} bolsa${q.bags.length > 1 ? 's' : ''} al Depósito 🎒` : ''}`);

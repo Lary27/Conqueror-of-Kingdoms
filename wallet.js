@@ -6,10 +6,11 @@
                   Ganar = walletEarn (se suma al instante en pantalla y el servidor lo valida: importe máximo, tope por hora,
                   sin repetir). Si el servidor da menos, el espejo se corrige solo. Editar localStorage ya no sirve:
                   el saldo se vuelve a leer del servidor al entrar y cada pocos minutos.
+   R4.4a:         walletClaim(clave, importeVisible, periodo?) = recompensas de catálogo: el SERVIDOR pone el importe y comprueba requisitos (RPC reward_claim).
    ✏️ EDITAR:      WALLET_CFG (intervalos). Los topes y motivos están en la tabla wallet_rules de Supabase (se editan con SQL).
    🔁 REEMPLAZAR:  El archivo completo. Si lo quitas, los botones de gasto dejan de funcionar (game.js los llama).
    ↕️ MOVER:       Después de sync.js y antes del boot.
-   ⛔ NO TOCAR:    Nombres de RPC (wallet_get / wallet_spend / wallet_earn / wallet_admin_grant: coinciden con
+   ⛔ NO TOCAR:    Nombres de RPC (wallet_get / wallet_spend / wallet_earn / wallet_admin_grant / reward_claim: coinciden con
                   supabase_reino_r4_1.sql) y state.walletQueue (ganancias pendientes de confirmar; se guardan con la partida).
    ──────────────────────────────────────────────────────────────────────── */
 const WALLET_CFG = {retrySec: 20, refreshSec: 120, initTimeoutMs: 8000, maxQueue: 60};
@@ -72,6 +73,24 @@ function walletEarn(amount, reason, ref){
   return amount;
 }
 
+/* ── R4.4a · Reclamar una recompensa de CATÁLOGO: el teléfono solo dice QUÉ recompensa (key = el mismo ref de siempre:
+      'story:aya:0', 'tut:4', 'q:m1', 'boss:5'…) y, si es diaria/semanal, el día/lunes (period 'AAAA-MM-DD'). El SERVIDOR pone el
+      importe, comprueba los requisitos (castillo, recursos, tropas…) y paga una sola vez (RPC reward_claim).
+      'amount' es solo lo que se ve al instante en pantalla: el saldo oficial lo corrige al confirmar (si el servidor
+      rechaza o ya estaba pagado, lo mostrado se revierte). Sin sesión: queda en local. ── */
+function walletClaim(key, amount, period){
+  amount = Math.floor(Number(amount) || 0);
+  if(amount <= 0) return 0;
+  state.gems = (state.gems || 0) + amount;
+  if(!walletReady()) return amount;   // sin sesión (pruebas locales): queda solo en local
+  const q = walletQueue();
+  q.push({kind: 'claim', key: String(key).slice(0, 70), period: period ? String(period) : null, reason: 'claim', ref: String(key).slice(0, 50) + '|' + (period || '') + '|' + walletRid(), amount});
+  if(q.length > WALLET_CFG.maxQueue) q.splice(0, q.length - WALLET_CFG.maxQueue);
+  try{ saveState(); }catch(e){}
+  walletDrain();
+  return amount;
+}
+
 /* ── Envía las ganancias pendientes al servidor, una a una y en orden ── */
 function walletDrain(){
   if(walletDrainP) return walletDrainP;
@@ -81,7 +100,9 @@ function walletDrain(){
       while(walletReady() && walletSeeded && walletQueue().length){
         const q = walletQueue()[0];
         let res;
-        try{ res = await window.COKAuth.client.rpc('wallet_earn', {p_server: walletServer(), p_reason: q.reason, p_amount: q.amount, p_ref: q.ref}); }
+        try{ res = q.kind === 'claim'   // R4.4a: recompensa de catálogo (importe y ref los pone el servidor)
+                ? await window.COKAuth.client.rpc('reward_claim', {p_server: walletServer(), p_key: q.key, p_period: q.period})
+                : await window.COKAuth.client.rpc('wallet_earn', {p_server: walletServer(), p_reason: q.reason, p_amount: q.amount, p_ref: q.ref}); }
         catch(e){ break; }   // sin red: se reintenta luego
         if(res.error){
           if(!walletIsRejection(res.error)) break;
@@ -93,6 +114,7 @@ function walletDrain(){
         }
         walletQueue().shift();
         walletApply(res.data.gems);
+        if(q.kind === 'claim' && res.data.ok === false){ console.warn('[wallet] claim no aprobado', q.key, res.data.error); try{ toast('⚠️ El servidor no aprobó esa recompensa'); }catch(e){} }
       }
     }finally{ walletDrainP = null; }
   })();
