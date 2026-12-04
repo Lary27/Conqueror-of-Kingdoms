@@ -784,10 +784,12 @@ function applySpeedupBank(){   // los aceleradores banqueados reducen las obras/
   [...((typeof resServerMode === 'function' && resServerMode()) ? [] : (state.buildQueues || [])), ((typeof techServerMode === 'function' && techServerMode()) ? null : state.research)].forEach(q =>   /* R4.3c-2: en modo servidor las obras no se aceleran en local */ { if(q && q.rem > 1 && secs > 0){ const u = Math.min(q.rem - 1, secs); q.rem -= u; secs -= u; } });
   state.speedupMin = secs / 60;
 }
-function grantReward(r){
+/* R4.4e: la fecha UTC del lunes en que empieza el ciclo del Trono (el servidor acepta solo lunes recientes) */
+function throneCycleKey(cy){ return new Date(THRONE_EPOCH + cy * THRONE_CYCLE_MS).toISOString().slice(0, 10); }
+function grantReward(r, key, period){   // R4.4e: key = clave del catálogo del servidor (throne:chest|merced|gracia:N); el servidor pone el importe y paga 1 vez por ciclo
   if(!state.depositPool) state.depositPool = {food:0, wood:0, stone:0, gold:0};
   RES.forEach(x => { state.depositPool[x.id] = (state.depositPool[x.id] || 0) + r.res; });
-  walletEarn(r.gems, 'expedition'); state.speedupMin = (state.speedupMin || 0) + r.speed;
+  if(key) walletClaim(key, r.gems, period); state.speedupMin = (state.speedupMin || 0) + r.speed;
   saveState(); renderHUD();
 }
 const rewardText = r => `💎 ${r.gems} · 🌾🪵🪨🪙 ${fmtNum(r.res)} c/u · ⏩ ${r.speed} min`;
@@ -796,16 +798,16 @@ function graciaTier(){ let t = GRACIA_TIERS[0]; GRACIA_TIERS.forEach(x => { if(g
 function claimChest(){ const th = state.throne, cy = throneCycleInfo().cycle;
   if(!isKing()) return toast('👑 Solo el líder (R5) del gremio ocupante puede reclamarlo');
   if(th.rw.chest === cy) return toast('Ya reclamaste el Cofre de este ciclo');
-  th.rw.chest = cy; grantReward(REWARD_CHEST); toast('🎁 Cofre del Soberano reclamado'); renderThroneScreen(); }
+  th.rw.chest = cy; grantReward(REWARD_CHEST, 'throne:chest', throneCycleKey(cy)); toast('🎁 Cofre del Soberano reclamado'); renderThroneScreen(); }
 function claimGracia(){ const th = state.throne, cy = throneCycleInfo().cycle;
   if(!isGuildMember()) return toast('🛡️ Solo los miembros del gremio ocupante pueden reclamarla');
   if(th.rw.gracia === cy) return toast('Ya reclamaste la Gracia de este ciclo');
-  th.rw.gracia = cy; grantReward(graciaTier()); toast('✨ Gracia del Reino reclamada'); renderThroneScreen(); }
+  th.rw.gracia = cy; { const gt = graciaTier(); grantReward(gt, 'throne:gracia:' + gt.minLv, throneCycleKey(cy)); } toast('✨ Gracia del Reino reclamada'); renderThroneScreen(); }
 function mercedState(){ const th = state.throne, cy = throneCycleInfo().cycle; if(th.rw.merced.cycle !== cy) th.rw.merced = {cycle:cy, given:{}}; return th.rw.merced; }
 function giveLot(i){ const m = mercedState(), n = Object.keys(m.given).length;
   if(!isKing()) return toast('👑 Solo el líder (R5) reparte la Merced Real');
   if(m.given[i] || n >= 20) return toast(n >= 20 ? 'Ya repartiste los 20 lotes' : 'Ese miembro ya recibió su lote');
-  m.given[i] = true; if(i === 0) grantReward(REWARD_LOT); else saveState();
+  m.given[i] = true; if(i === 0) grantReward(REWARD_LOT, 'throne:merced', throneCycleKey(throneCycleInfo().cycle)); else saveState();
   toast(`🎁 Lote entregado${i === 0 ? ' · +recompensa para ti' : ''} (${n + 1}/20)`); renderThroneScreen(); }
 
 /* ---------- Mensaje del Rey, banner y chat ---------- */
@@ -1090,7 +1092,7 @@ function resolveRally(r){
     (me.heroes || []).forEach(h => grantHeroXp(h, won ? 20 : 5));
     heroesDirty = true;
     const gems = won ? ({center:25, bastion:15, player:12, city:8}[r.type] || 8) : 0;
-    if(gems > 0) walletEarn(gems, 'battle_loot');
+    if(gems > 0) walletBattle('rally:' + (['center','bastion','player','city'].includes(r.type) ? r.type : 'city'), gems);   // R4.4d: el servidor pone el importe por tipo, el ritmo y el tope diario
     addMail(`${won ? '🏆' : '💀'} Informe de Agrupación · ${esc(r.targetName)}`,
       `${won ? '<b>¡Victoria!</b>' : '<b>Derrota.</b>'} Poder reunido <b>${fmtNum(T.power)}</b> vs defensa <b>${fmtNum(r.garrison)}</b>. Participantes: ${r.participants.length}. Tus tropas: ${fmtNum(kept)} regresaron, ${fmtNum(lost)} cayeron.${gems ? ` Botín: +${gems} 💎.` : ''} ${effect}`, 'informe', 'batalla');
     postAttackEvent(r.leader, r.targetName, won ? '🏆 conquistó con Agrupación a' : '💀 fracasó con Agrupación contra', r.leaderMine);
@@ -3103,7 +3105,7 @@ function huntRealmBarb(idx){
   if(!state.depositPool) state.depositPool = {food:0, wood:0, stone:0, gold:0};
   const bonusAmt = 160 * (tile.lv || 1);
   RES.forEach(r => { state.depositPool[r.id] = (state.depositPool[r.id] || 0) + bonusAmt; });
-  walletEarn(tile.gems || 10, 'camp_tile');
+  walletBattle('camp:' + (tile.lv || 0), tile.gems || 10);   // R4.4e: el servidor pone el importe por nivel de campamento (camp:2/3/4/6), el ritmo y el tope diario
   tile.kind = 'empty';
   saveState();
   closeSheet();
@@ -4120,7 +4122,8 @@ function claimColiseumDailyReward(){
   if(!list.length){ toast('✅ Sin recompensas pendientes. Se entregan al cierre diario (00:00)'); return; }
   const total = list.reduce((a, x) => a + x.gems, 0);
   col.pending = [];
-  walletEarn(total, 'daily_mail');
+  // R4.4e: una reclamación por día pendiente; el servidor pone el importe por tramo de puesto (cold:1..9), acepta días de los últimos 14 y paga 1 por día
+  list.forEach(x => { const ti = COLISEUM_DAILY_REWARDS.findIndex(t => (Number(x.rank) || 1001) >= t.min && (Number(x.rank) || 1001) <= t.max); walletClaim('cold:' + ((ti < 0 ? COLISEUM_DAILY_REWARDS.length : ti + 1)), x.gems, x.day); });
   saveState(); renderHUD();
   toast(`🏆 Recompensa del ${bldName('coliseum')}: +${total} 💎`);
   renderColiseumScreen();
@@ -4535,7 +4538,7 @@ function finishColiseumBattle(playerWon){
       newRank = col.rank;
     }
     col.score += 25;
-    walletEarn(12, 'battle_loot');
+    walletBattle('coliseum', 12);   // R4.4d: el servidor pone el importe (12), el ritmo y el tope diario
 
     // Otorgar XP a los héroes participantes
     const allies = b.units.filter(u => u.side === 'ally');
@@ -4600,6 +4603,7 @@ function getTroopCountByCat(cat){
 function startPvpBattle(targetIdx){
   ensureHeroState();
   const target = PVP_TARGETS[targetIdx] || PVP_TARGETS[0];
+  const targetKey = PVP_TARGETS[targetIdx] ? Number(targetIdx) : 0;   // R4.4d: índice oficial del objetivo (clave pvp:N del servidor)
   const cats = [
     {cat:'infantry',  label:troopTypeName('infantry'), ico:'🗡️'},
     {cat:'cavalry',   label:troopTypeName('cavalry'), ico:'🐎'},
@@ -4631,6 +4635,7 @@ function startPvpBattle(targetIdx){
     active: true,
     won: null,
     targetName: target.name,
+    targetIdx: targetKey,
     enemyTroops: enemyPower,
     maxEnemyTroops: enemyPower,
     reward: target.reward,
@@ -4684,7 +4689,7 @@ function checkPvpEnd(){
       if(pvp.reward[r.id]){ const cur = state.res[r.id] || 0; lootGain[r.id] = Math.max(0, Math.min(cap, cur + pvp.reward[r.id]) - cur); }
     });
     resEarn(lootGain, 'battle_loot');   // R4.3b: el servidor valida el botín
-    walletEarn(pvp.reward.gems || 10, 'pvp_raid');
+    walletBattle('pvp:' + pvp.targetIdx, pvp.reward.gems || 10);   // R4.4d: el servidor pone el importe por objetivo (pvp:0/1/2), el ritmo y el tope diario
     recoverPvpLosses(pvp);
     saveState();
     pvp.logs.unshift(`🏆 ¡Victoria en ${pvp.targetName}! Botín: +${pvp.reward.gems} 💎.`);
