@@ -3628,7 +3628,7 @@ async function claimBankDeposit(){
   if(!dep.ref){ toast('⚠️ Este depósito es anterior a la validación del servidor y no se puede cobrar'); return; }
   if(dep.claiming) return;
   dep.claiming = true;
-  walletEarn(dep.payout, 'bank_payout', dep.ref);
+  walletBank(dep.ref, dep.payout);   // R4.4f: el servidor exige el depósito real, el plazo y paga hasta 3× (RPC bank_claim)
   state.bankDeposit = null;
   saveState();
   toast(`💎 ¡Has reclamado ${dep.payout} diamantes de la Tesorería!`);

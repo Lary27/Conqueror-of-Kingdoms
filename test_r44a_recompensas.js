@@ -93,7 +93,7 @@ function loadWallet(srv, session = true){
     state: {gems: 100, walletQueue: []}, saveState(){}, renderHUD(){}, toast: t => toasts.push(t), window: {}};
   ctx.window.COKAuth = {client: srv.client, ready: Promise.resolve(session ? {user: {id: 'u1'}, server: {id: 's1'}} : null)};
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(path.join(dir, 'wallet.js'), 'utf8') + '\n;this.__api = {walletClaim, walletInit, walletDrain, walletEarn, walletQueue};', ctx);
+  vm.runInContext(fs.readFileSync(path.join(dir, 'wallet.js'), 'utf8') + '\n;this.__api = {walletClaim, walletInit, walletDrain, walletQueue};', ctx);
   ctx.__toasts = toasts; return ctx;
 }
 const tick = (ms = 20) => new Promise(r => setTimeout(r, ms));
@@ -183,10 +183,8 @@ const periodKeysReal = new Function('return (' + extractFn(game, 'periodKeys') +
     c.__api.walletClaim('q:d1', 5, k.day); await tick();
     ok(srv.S.gems === 170 && c.state.gems === 170, 'cobrar un día ANTERIOR a otro ya cobrado: no paga (periodo viejo)'); }
 
-  console.log('9) Compatibilidad: walletEarn (motivos aún no migrados) sigue usando wallet_earn');
-  { const srv = makeServer(); const c = loadWallet(srv); await tick(); await c.__api.walletInit();
-    c.__api.walletEarn(25, 'battle_loot', 'x1'); await tick();
-    ok(srv.S.gems === 125 && c.state.gems === 125 && srv.S.calls.some(x => x[0] === 'wallet_earn'), 'walletEarn sigue pagando por wallet_earn'); }
+  console.log('9) R4.4f: walletEarn ya no existe (wallet_earn está cerrada al teléfono)');
+  { const srv = makeServer(); const c = loadWallet(srv); await tick(); ok(typeof c.walletEarn === 'undefined', 'walletEarn eliminada de wallet.js'); }
 
   console.log(`\n${total - fails}/${total} comprobaciones OK`);
   process.exit(fails ? 1 : 0);

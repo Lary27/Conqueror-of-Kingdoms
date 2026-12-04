@@ -3,8 +3,8 @@
    ╚══════════════════════════════════════════════════════════════════════╝
    QUÉ ES:        El saldo OFICIAL de diamantes vive en Supabase (tabla player_wallet). state.gems es solo un ESPEJO para
                   mostrarlo. Gastar = walletSpend (el servidor comprueba motivo, importe y saldo ANTES de que el juego dé nada).
-                  Ganar = walletEarn (se suma al instante en pantalla y el servidor lo valida: importe máximo, tope por hora,
-                  sin repetir). Si el servidor da menos, el espejo se corrige solo. Editar localStorage ya no sirve:
+                  Ganar = una función por fuente (walletClaim, walletProgress, walletSweep, walletBattle, walletBank): se suma al instante en pantalla y
+                  el servidor lo valida (importe, orden, ritmo, topes, sin repetir). Si el servidor da menos, el espejo se corrige solo. Editar localStorage ya no sirve:
                   el saldo se vuelve a leer del servidor al entrar y cada pocos minutos.
    R4.4a:         walletClaim(clave, importeVisible, periodo?) = recompensas de catálogo: el SERVIDOR pone el importe y comprueba requisitos (RPC reward_claim).
    R4.4b:         walletProgress('campaign'|'tower', n, importeVisible) = «gané la etapa/nivel n»: el SERVIDOR valida el orden (n ≤ superado+1), el ritmo (tiempo mínimo)
@@ -13,10 +13,12 @@
                   demás ganancias, así el primer Jefe (boss:n) siempre llega después de la victoria que lo desbloquea.
    R4.4c:         walletSweep(etapa, veces, importeVisible) = «barrí la etapa n, t veces»: el SERVIDOR exige etapa ya superada (según su progreso), lote 1 o 10,
                   cuenta el tope diario de barridas y pone el importe (RPC progress_sweep). Usa la misma cola que el progreso (kind 'sweep').
+   R4.4f:         walletBank(ref, importeVisible) = cobro de la Tesorería (RPC bank_claim: depósito real previo, plazo mínimo y hasta 3×). walletEarn YA NO EXISTE:
+                  wallet_earn está revocada a los jugadores; solo la llaman por dentro los RPC del servidor.
    ✏️ EDITAR:      WALLET_CFG (intervalos). Los topes y motivos están en la tabla wallet_rules de Supabase (se editan con SQL).
    🔁 REEMPLAZAR:  El archivo completo. Si lo quitas, los botones de gasto dejan de funcionar (game.js los llama).
    ↕️ MOVER:       Después de sync.js y antes del boot.
-   ⛔ NO TOCAR:    Nombres de RPC (wallet_get / wallet_spend / wallet_earn / wallet_admin_grant / reward_claim / progress_win / progress_sweep: coinciden con
+   ⛔ NO TOCAR:    Nombres de RPC (wallet_get / wallet_spend / wallet_admin_grant / reward_claim / progress_win / progress_sweep / battle_claim / bank_claim: coinciden con
                   supabase_reino_r4_1.sql) y state.walletQueue (ganancias pendientes de confirmar; se guardan con la partida).
    ──────────────────────────────────────────────────────────────────────── */
 const WALLET_CFG = {retrySec: 20, refreshSec: 120, initTimeoutMs: 8000, maxQueue: 60};
@@ -104,14 +106,16 @@ function progressInit(){
   return progressInitP;
 }
 
-/* ── Ganar 💎: se ve al instante y se confirma en el servidor (cola persistente, sin duplicados por ref) ── */
-function walletEarn(amount, reason, ref){
+/* ── R4.4f · Cobro de la Tesorería: el teléfono solo dice QUÉ depósito (ref). El SERVIDOR exige que ese depósito exista, que haya pasado el plazo
+      mínimo y paga una sola vez (hasta 3× lo depositado) con el RPC bank_claim. 'amount' es solo lo que se ve al instante: el saldo oficial lo corrige
+      al confirmar (si el servidor rechaza, se revierte). Sin sesión: queda en local. ── */
+function walletBank(ref, amount){
   amount = Math.floor(Number(amount) || 0);
   if(amount <= 0) return 0;
   state.gems = (state.gems || 0) + amount;
   if(!walletReady()) return amount;   // sin sesión (pruebas locales): queda solo en local
   const q = walletQueue();
-  q.push({ref: String(ref || walletRid()).slice(0, 80), reason: String(reason), amount});
+  q.push({kind: 'bank', reason: 'bank_payout', ref: String(ref || walletRid()).slice(0, 80), amount});
   if(q.length > WALLET_CFG.maxQueue) q.splice(0, q.length - WALLET_CFG.maxQueue);
   try{ saveState(); }catch(e){}
   walletDrain();
@@ -166,6 +170,22 @@ function walletSweep(stage, times, amount){
   return amount;
 }
 
+/* ── R4.4d/R4.4e · Botín de batalla: el teléfono solo dice el TIPO ('rally:center|bastion|player|city', 'coliseum', 'pvp:0|1|2', 'camp:2|3|4|6').
+      El SERVIDOR pone el importe, exige un ritmo mínimo entre cobros del mismo tipo y un tope diario (RPC battle_claim). 'amount' es solo lo que
+      se ve al instante: el saldo oficial lo corrige al confirmar (si el servidor rechaza, se revierte). Sin sesión: queda en local. ── */
+function walletBattle(kind, amount){
+  amount = Math.floor(Number(amount) || 0);
+  if(amount <= 0) return 0;
+  state.gems = (state.gems || 0) + amount;
+  if(!walletReady()) return amount;   // sin sesión (pruebas locales): queda solo en local
+  const q = walletQueue();
+  q.push({kind: 'battle', bk: String(kind).slice(0, 30), reason: 'battle', ref: walletRid(), amount});
+  if(q.length > WALLET_CFG.maxQueue) q.splice(0, q.length - WALLET_CFG.maxQueue);
+  try{ saveState(); }catch(e){}
+  walletDrain();
+  return amount;
+}
+
 /* ── Envía las ganancias pendientes al servidor, una a una y en orden ── */
 function walletDrain(){
   if(walletDrainP) return walletDrainP;
@@ -183,7 +203,11 @@ function walletDrain(){
                 ? await window.COKAuth.client.rpc('progress_win', {p_server: walletServer(), p_kind: q.pk, p_n: q.n, p_rid: q.ref})
                 : q.kind === 'sweep'   // R4.4c: barrido (etapa superada, lote, tope diario e importe los valida el servidor)
                 ? await window.COKAuth.client.rpc('progress_sweep', {p_server: walletServer(), p_stage: q.n, p_times: q.times, p_rid: q.ref})
-                : await window.COKAuth.client.rpc('wallet_earn', {p_server: walletServer(), p_reason: q.reason, p_amount: q.amount, p_ref: q.ref}); }
+                : q.kind === 'battle'   // R4.4d: botín de batalla (importe, ritmo y tope diario por tipo los pone el servidor; q.ref = id único del suceso)
+                ? await window.COKAuth.client.rpc('battle_claim', {p_server: walletServer(), p_kind: q.bk, p_rid: q.ref})
+                : q.kind === 'bank'   // R4.4f: cobro de Tesorería (depósito real previo, plazo mínimo y hasta 3× los valida el servidor; q.ref = ref del depósito)
+                ? await window.COKAuth.client.rpc('bank_claim', {p_server: walletServer(), p_ref: q.ref, p_amount: q.amount})
+                : {data: null, error: {code: 'XX000', message: 'obsolete_queue_entry'}}; }   // R4.4f: entrada antigua sin tipo (wallet_earn ya no existe para el teléfono): se descarta y se revierte
         catch(e){ break; }   // sin red: se reintenta luego
         if(res.error){
           if(!walletIsRejection(res.error)) break;
@@ -203,6 +227,14 @@ function walletDrain(){
             try{ toast(res.data.error === 'too_soon' ? '⚠️ Victorias demasiado seguidas: esa no dio 💎' : '⚠️ El servidor no aprobó ese progreso'); }catch(e){}
           }
           progressApply(res.data);
+        }
+        if(q.kind === 'battle' && res.data.ok === false){   // R4.4d
+          console.warn('[battle] no aprobado', q.bk, res.data.error);
+          try{ toast(res.data.error === 'too_soon' ? '⚠️ Batallas demasiado seguidas: esa no dio 💎' : res.data.error === 'battle_limit' ? '⚠️ Límite diario de botín: esa no dio 💎' : '⚠️ El servidor no aprobó ese botín'); }catch(e){}
+        }
+        if(q.kind === 'bank' && res.data.ok === false){   // R4.4f
+          console.warn('[bank] no aprobado', q.ref, res.data.error);
+          try{ toast(res.data.error === 'too_soon' ? '⚠️ El servidor aún no ve cumplido el plazo del depósito' : '⚠️ El servidor no aprobó ese cobro de Tesorería'); }catch(e){}
         }
         if(q.kind === 'sweep'){   // R4.4c
           if(res.data.ok === false){

@@ -78,7 +78,7 @@ function loadWallet(srv, {session = true, camp = 0, tower = 0} = {}){
   ctx.ensureCampaignState = () => ctx.state.campaign; ctx.ensureAdventureState = () => ctx.state.adventure;
   ctx.window.COKAuth = {client: srv.client, ready: Promise.resolve(session ? {user: {id: 'u1'}, server: {id: 's1'}} : null)};
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(path.join(dir, 'wallet.js'), 'utf8') + '\n;this.__api = {walletProgress, walletClaim, walletInit, walletDrain, walletEarn, walletQueue, progressInit};', ctx);
+  vm.runInContext(fs.readFileSync(path.join(dir, 'wallet.js'), 'utf8') + '\n;this.__api = {walletProgress, walletClaim, walletInit, walletDrain, walletQueue, progressInit};', ctx);
   ctx.__toasts = toasts; return ctx;
 }
 const tick = (ms = 25) => new Promise(r => setTimeout(r, ms));
@@ -172,10 +172,8 @@ const fresh = async (opts = {}, setup) => { const srv = makeServer(); if(setup) 
   { const srv = makeServer(); const c = loadWallet(srv, {camp: 2}); await tick(); await c.__api.walletInit(); await tick();
     ok(srv.S.prog && srv.S.prog.camp === 2, 'walletInit también crea el progreso oficial'); }
 
-  console.log('11) Compatibilidad: walletEarn y walletClaim siguen funcionando');
-  { const {srv, c} = await fresh({});
-    c.__api.walletEarn(25, 'battle_loot', 'x1'); await tick();
-    ok(srv.S.gems === 125 && srv.S.calls.some(x => x[0] === 'wallet_earn'), 'walletEarn sigue pagando por wallet_earn'); }
+  console.log('11) R4.4f: walletEarn ya no existe; walletClaim sigue funcionando');
+  { const {c} = await fresh(); ok(typeof c.walletEarn === 'undefined', 'walletEarn eliminada de wallet.js'); }
 
   console.log(`\n${total - fails}/${total} comprobaciones OK`);
   process.exit(fails ? 1 : 0);
