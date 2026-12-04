@@ -5740,6 +5740,8 @@ toast = function(msg){
 <script src="troops.js"></script>
 <!-- GUÍA · resources.js (R4.3b): recursos validados por Supabase (res_get/res_spend/res_earn/res_admin_grant). Después de troops.js y antes de realm.js. game.js y alliance.js lo usan para cobrar y pagar. -->
 <script src="resources.js"></script>
+<!-- GUÍA · gifts.js: buzón de regalos de admin (gift_list/gift_claim). Después de resources.js (usa walletApply, resApply y troopsMirrorIfSafe). Muestra un botón 🎁 solo si hay regalos pendientes. -->
+<script src="gifts.js"></script>
 <script src="realm.js"></script>
 <script src="admin.js"></script>
 <script>
