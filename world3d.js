@@ -1,11 +1,14 @@
-/* ┌─ GUÍA · world3d.js (M3D-1) — mundo 3D de la ciudad, AISLADO del juego
+/* ┌─ GUÍA · world3d.js (M3D-1 a M3D-3) — mundo 3D de la ciudad, AISLADO del juego
    │ QUÉ ES:       Módulo ES (se carga con <script type="module">) que dibuja el castillo en 3D (Three.js + GLB) dentro de #viewport,
    │               encima del mapa 2D. Expone window.World3D = {supported, show, hide, toggle, isOn}.
    │               M3D-1 = modo de prueba con el castillo. M3D-2 = cámara y gestos: 1 dedo/arrastre DESPLAZA el mapa (4 direcciones, nunca gira), 2 dedos (pellizco) o rueda = zoom.
+   │               M3D-3 = terreno ampliado: cuadrícula lógica N×N (21×21, propuesta pendiente de confirmar), celdas de 6 unidades, caminos, muralla provisional con puerta,
+   │               zona exterior con árboles y resalte de la celda tocada. Los datos del juego NO se tocan: la correspondencia con el índice antiguo (15×15) es solo de lectura.
    │ ACTIVAR:      Añade ?m3d=1 a la dirección del juego (o en la consola: localStorage.setItem('cok-m3d','1')). Sin eso este archivo
    │               no descarga Three.js, no crea botones y el juego se ve exactamente igual que antes.
    │ SEGURIDAD:    Si WebGL no existe, el GLB no descarga o el contexto WebGL se pierde, se vuelve solo al mapa 2D (#world).
-   │ ✏️ EDITAR:     W3D_CFG (rutas, tamaño de celda, cámara). La ruta del GLB se cambia SOLO aquí.
+   │ ✏️ EDITAR:     W3D_CFG (rutas, tamaño de celda y de cuadrícula, muralla, cámara). La ruta del GLB se cambia SOLO aquí.
+   │ CUADRÍCULA:   N (impar), CELL, wallHalf y plazaHalf mandan todo el trazado; cambiar uno ajusta terreno, muralla, caminos y límites de cámara sin tocar más código.
    │ ⛔ NO TOCAR:   Los ids #viewport y #world (son del juego). No lee ni escribe state, localStorage de la partida ni Supabase.
    │ CRÉDITO:      El modelo del castillo es de Sloyd (autor anónimo, CC BY 4.0): ver CREDITOS_MODELOS_3D.md.
    │ NOTA:         Nunca escribir la secuencia de cierre de comentario dentro de este bloque.
@@ -15,24 +18,50 @@ const W3D_CFG = {
   castleGlb: 'assets/buildings/castle.glb',   // ✏️ ruta del modelo del castillo (etapa 1 por ahora)
   three: './vendor/three/three.module.min.js',  // Three.js r160 fijo, copiado en el repositorio (sin CDN)
   loader: './vendor/three/GLTFLoader.js',
-  CELL: 4,                    // unidades del mundo por celda lógica (contrato M3D-0 §5)
-  castleCells: 3,             // el castillo ocupa 3×3 celdas
+  CELL: 6,                    // unidades del mundo por celda lógica (M3D-3: antes 4; celdas un 50 % mayores)
+  N: 21,                      // ✏️ celdas por lado de la cuadrícula lógica NUEVA (impar). PROPUESTA pendiente de confirmar por el dueño (el servidor admite hasta 31)
+  LEGACY_N: 15,               // cuadrícula antigua del juego (idx = r*15 + c). Solo lectura: no se migra nada en M3D-3
+  castleCells: 3,             // el castillo ocupa 3×3 celdas (centro de la cuadrícula)
   castleFill: 0.9,            // el modelo ocupa como máximo el 90 % de su huella lógica
+  wallHalf: 8,                // la muralla es el anillo a ±8 celdas del centro (puerta al sur); el interior construible es de 15×15
+  plazaHalf: 2,               // anillo-plaza alrededor del castillo a ±2 celdas (camino)
+  outerTrees: 220,            // árboles decorativos FUERA de la cuadrícula (nunca sobre celdas construibles)
   camPitchDeg: 55,            // inclinación de la cámara (fija)
   camFov: 35,                 // campo de visión vertical
-  camDistance: 42,            // distancia inicial de la cámara al punto de mira
-  camMinDist: 18,             // zoom máximo (más cerca)
-  camMaxDist: 80,             // zoom mínimo (más lejos)
-  panLimit: 30,               // el punto de mira no sale de ±30 unidades (M3D-3 lo ajustará al terreno real)
+  camDistance: 105,           // distancia inicial de la cámara al punto de mira (castillo, plaza y primeras celdas libres a la vista en vertical)
+  camMinDist: 28,             // zoom máximo (más cerca)
+  camMaxDist: 190,            // zoom mínimo (más lejos: se ve casi toda la ciudad)
+  panMargin: -12,            // margen del punto de mira respecto al borde de la cuadrícula (unidades); negativo = se queda dentro (−12 = 2 celdas)
   tapPx: 6,                   // movimiento máximo (px) para que un toque cuente como toque y no como arrastre
   flagKey: 'cok-m3d'          // interruptor de prueba (fuera de la partida guardada)
 };
 
 (function(){
   'use strict';
+  /* ───────── Contrato de la cuadrícula (M3D-3). Funciones puras: no necesitan Three.js ni el juego ─────────
+     Origen (0,0,0) = centro de la celda central (r=c=MID). x = (c−MID)·CELL, z = (r−MID)·CELL (fila 0 = norte = −z). Y arriba.
+     idx NUEVO  = r·N + c.   idx ANTIGUO (el que usa hoy el juego y el servidor) = r'·15 + c' con r = r' + OFF, c = c' + OFF.
+     La migración real de datos NO se hace aquí: es un bloque técnico coordinado (ver ESTADO_MUNDO_3D.md, plan de migración). */
+  const NN = W3D_CFG.N, LN = W3D_CFG.LEGACY_N, MID = (NN - 1) / 2, OFF = (NN - LN) / 2;
+  function cellType(r, c){
+    if(!(r >= 0 && c >= 0 && r < NN && c < NN) || r !== Math.floor(r) || c !== Math.floor(c)) return 'void';
+    const dr = r - MID, dc = c - MID, ring = Math.max(Math.abs(dr), Math.abs(dc)), wh = W3D_CFG.wallHalf, ph = W3D_CFG.plazaHalf;
+    if(ring <= (W3D_CFG.castleCells - 1) / 2) return 'castle';
+    if(ring === wh) return (dr === wh && dc === 0) ? 'gate' : 'wall';
+    if(dc === 0 && dr > ph) return 'road';                 // avenida: del anillo-plaza al sur, atraviesa la puerta y sigue por fuera
+    if(ring > wh) return 'outside';
+    if(ring === ph) return 'road';                         // anillo-plaza alrededor del castillo
+    return 'free';
+  }
+  const isBuildable = (r, c) => cellType(r, c) === 'free';
+  const cellCenter = (r, c) => ({x: (c - MID) * W3D_CFG.CELL, z: (r - MID) * W3D_CFG.CELL});
+  const gridToLegacy = (r, c) => { const rr = r - OFF, cc = c - OFF; return (rr >= 0 && cc >= 0 && rr < LN && cc < LN) ? rr * LN + cc : -1; };
+  const legacyToGrid = idx => { const rr = Math.floor(idx / LN), cc = idx % LN; if(!(idx >= 0 && idx < LN * LN)) return null; const r = rr + OFF, c = cc + OFF; return {r, c, gidx: r * NN + c}; };
+  const panLim = () => NN * W3D_CFG.CELL / 2 + W3D_CFG.panMargin;
+
   let T = null;                 // módulo THREE (carga diferida)
   let on = false, loading = false, failed = false;
-  let renderer = null, scene = null, camera = null, castle = null, ro = null;
+  let renderer = null, scene = null, camera = null, castle = null, ro = null, marker = null;
   let view = {x: 0, z: 0, d: W3D_CFG.camDistance};   // punto de mira sobre el terreno y distancia (la orientación NO cambia nunca)
   let rafId = 0;
   const ptrs = new Map();       // punteros activos del canvas
@@ -79,7 +108,7 @@ const W3D_CFG = {
 
   /* Cámara: orientación FIJA (de frente, inclinación constante); solo cambian el punto de mira y la distancia */
   function placeCamera(){
-    const lim = W3D_CFG.panLimit;
+    const lim = panLim();
     view.x = Math.max(-lim, Math.min(lim, view.x));
     view.z = Math.max(-lim, Math.min(lim, view.z));
     view.d = Math.max(W3D_CFG.camMinDist, Math.min(W3D_CFG.camMaxDist, view.d));
@@ -89,7 +118,7 @@ const W3D_CFG = {
     camera.updateMatrixWorld(true);
     requestDraw();
   }
-  function centerView(){ view.x = 0; view.z = 0; view.d = W3D_CFG.camDistance; if(camera) placeCamera(); }
+  function centerView(){ view.x = 0; view.z = 0; view.d = W3D_CFG.camDistance; if(marker) marker.visible = false; if(camera) placeCamera(); }
 
   /* Punto del terreno (plano y=0) bajo una posición de pantalla; null si el rayo no toca el suelo */
   function groundAt(clientX, clientY){
@@ -99,8 +128,10 @@ const W3D_CFG = {
     const hit = new T.Vector3();
     return rc.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), hit) ? hit : null;
   }
-  function cellOf(p){ const N = 15, c = Math.round(p.x / W3D_CFG.CELL) + 7, r = Math.round(p.z / W3D_CFG.CELL) + 7;
-    return {r, c, idx: (r >= 0 && r < N && c >= 0 && c < N) ? r * N + c : -1}; }   // contrato M3D-0 (se ampliará con el terreno)
+  function cellOf(p){   // celda lógica (cuadrícula NUEVA) bajo un punto del terreno; idx = índice ANTIGUO (−1 si cae fuera de la zona antigua) para seguir siendo compatible con los datos
+    const r = Math.round(p.z / W3D_CFG.CELL) + MID, c = Math.round(p.x / W3D_CFG.CELL) + MID, type = cellType(r, c);
+    return {r, c, gidx: type === 'void' ? -1 : r * NN + c, idx: type === 'void' ? -1 : gridToLegacy(r, c), type, buildable: type === 'free'};
+  }
 
   function tutBlocked(){ try{ return typeof isTutLocked === 'function' && isTutLocked(); }catch(_){ return false; } }
   function dist2(a, b){ return Math.hypot(a.x - b.x, a.y - b.y); }
@@ -146,7 +177,7 @@ const W3D_CFG = {
     try{ renderer.domElement.releasePointerCapture(e.pointerId); }catch(_){}
     if(wasPan && p && e.type === 'pointerup'){   // toque corto: dice qué celda se tocó (en M3D-4/6 se conectará con onPlotClick)
       const g = groundAt(p.x, p.y);
-      if(g){ const ce = cellOf(g); window.dispatchEvent(new CustomEvent('world3d:tap', {detail: {x: g.x, z: g.z, ...ce}})); }
+      if(g){ const ce = cellOf(g); markCell(ce); window.dispatchEvent(new CustomEvent('world3d:tap', {detail: {x: g.x, z: g.z, ...ce}})); }
     }
     if(ptrs.size === 0) gesture = null;
     else startGesture(e);                      // queda 1 dedo: sigue desplazando desde donde está, sin saltos
@@ -158,18 +189,96 @@ const W3D_CFG = {
     placeCamera();
   }
 
+  /* ───────── Terreno (M3D-3) ───────── */
+  const GROUND_COLORS = {   // ✏️ colores por tipo de celda
+    free: ['#86bd78', '#7db56f'], road: ['#cdb88e', '#c4af85'], castle: ['#b9b3a2', '#b9b3a2'],
+    wall: ['#8f8f8f', '#8f8f8f'], gate: ['#cdb88e', '#cdb88e'], outside: ['#6aa35f', '#649c5a']
+  };
+  function makeGroundTexture(){
+    const PX = 48, size = NN * PX, cv = document.createElement('canvas');
+    cv.width = cv.height = size;
+    const g = cv.getContext('2d');
+    for(let r = 0; r < NN; r++) for(let c = 0; c < NN; c++){
+      const t = cellType(r, c); g.fillStyle = GROUND_COLORS[t][(r + c) & 1]; g.fillRect(c * PX, r * PX, PX, PX);
+    }
+    g.lineWidth = 1.5;                                          // cuadrícula visible solo donde se puede construir
+    for(let r = 0; r < NN; r++) for(let c = 0; c < NN; c++){
+      if(cellType(r, c) !== 'free') continue;
+      g.strokeStyle = 'rgba(255,255,255,.28)'; g.strokeRect(c * PX + .75, r * PX + .75, PX - 1.5, PX - 1.5);
+    }
+    g.lineWidth = 6; g.strokeStyle = 'rgba(40,70,35,.55)'; g.strokeRect(3, 3, size - 6, size - 6);   // límite del terreno
+    const tex = new T.CanvasTexture(cv);
+    tex.colorSpace = T.SRGBColorSpace;
+    tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+    return tex;
+  }
+  function rng(seed){ return function(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+  function buildTerrain(){
+    const C = W3D_CFG.CELL, size = NN * C, half = size / 2;
+    // Tierra exterior (decorativa, no construible) y suelo de la cuadrícula
+    const outer = new T.Mesh(new T.PlaneGeometry(900, 900), new T.MeshLambertMaterial({color: 0x5b9654}));
+    outer.rotation.x = -Math.PI / 2; outer.position.y = -0.06; scene.add(outer);
+    const ground = new T.Mesh(new T.PlaneGeometry(size, size), new T.MeshLambertMaterial({map: makeGroundTexture()}));
+    ground.rotation.x = -Math.PI / 2; scene.add(ground);
+
+    // Muralla PROVISIONAL (sin GLB de muralla todavía): anillo de bloques con la puerta al sur. M3D-4 comprobará que no atraviesa el castillo.
+    const wallMat = new T.MeshLambertMaterial({color: 0x9a9690}), towerMat = new T.MeshLambertMaterial({color: 0x86827c});
+    const wh = W3D_CFG.wallHalf, H = 2.8, TH = 4.4, THK = 0.42;
+    const walls = [], towers = [];
+    for(let r = 0; r < NN; r++) for(let c = 0; c < NN; c++){
+      const t = cellType(r, c); if(t !== 'wall') continue;
+      const dr = r - MID, dc = c - MID, corner = Math.abs(dr) === wh && Math.abs(dc) === wh, gateFlank = dr === wh && Math.abs(dc) === 1;
+      const p = cellCenter(r, c);
+      if(corner || gateFlank) towers.push(p);
+      else walls.push({p, sx: Math.abs(dr) === wh ? 1 : THK, sz: Math.abs(dr) === wh ? THK : 1});
+    }
+    const wm = new T.InstancedMesh(new T.BoxGeometry(C, H, C), wallMat, walls.length), m4 = new T.Matrix4(), q = new T.Quaternion(), sc = new T.Vector3(), ps = new T.Vector3();
+    walls.forEach((w, i) => { m4.compose(ps.set(w.p.x, H / 2, w.p.z), q, sc.set(w.sx, 1, w.sz)); wm.setMatrixAt(i, m4); });
+    const tm = new T.InstancedMesh(new T.BoxGeometry(C * 0.78, TH, C * 0.78), towerMat, towers.length);
+    towers.forEach((w, i) => { m4.compose(ps.set(w.x, TH / 2, w.z), q, sc.set(1, 1, 1)); tm.setMatrixAt(i, m4); });
+    scene.add(wm, tm);
+
+    // Árboles decorativos SOLO fuera de la cuadrícula y fuera de la avenida (nunca tapan celdas construibles)
+    const rnd = rng(20261204), trunkM = new T.InstancedMesh(new T.CylinderGeometry(0.3, 0.4, 1.6, 5), new T.MeshLambertMaterial({color: 0x6b4a2b}), W3D_CFG.outerTrees),
+      crownM = new T.InstancedMesh(new T.ConeGeometry(2.3, 7, 6), new T.MeshLambertMaterial({color: 0xffffff}), W3D_CFG.outerTrees), col = new T.Color();
+    let n = 0, guard = 0;
+    while(n < W3D_CFG.outerTrees && guard++ < 20000){
+      const x = (rnd() * 2 - 1) * (half + 45), z = (rnd() * 2 - 1) * (half + 45);
+      if(Math.abs(x) <= half + 4 && Math.abs(z) <= half + 4) continue;           // dentro/borde de la cuadrícula
+      if(Math.abs(x) < C * 1.3 && z > 0) continue;                               // corredor de la avenida sur
+      const k = 0.8 + rnd() * 0.7;
+      m4.compose(ps.set(x, 0.8 * k, z), q, sc.set(k, k, k)); trunkM.setMatrixAt(n, m4);
+      m4.compose(ps.set(x, 5 * k, z), q, sc.set(k, k, k)); crownM.setMatrixAt(n, m4);
+      crownM.setColorAt(n, col.setHSL(0.30 + rnd() * 0.05, 0.45, 0.24 + rnd() * 0.08));
+      n++;
+    }
+    trunkM.count = crownM.count = n;
+    scene.add(trunkM, crownM);
+
+    // Resalte de la celda tocada (verde = construible, rojo = no)
+    marker = new T.Mesh(new T.PlaneGeometry(C * 0.96, C * 0.96), new T.MeshBasicMaterial({color: 0x44dd66, transparent: true, opacity: 0.5, depthWrite: false}));
+    marker.rotation.x = -Math.PI / 2; marker.position.y = 0.08; marker.visible = false; scene.add(marker);
+  }
+  function markCell(ce){
+    if(!marker) return;
+    if(ce.type === 'void'){ marker.visible = false; requestDraw(); return; }
+    const p = cellCenter(ce.r, ce.c);
+    marker.position.set(p.x, 0.08, p.z);
+    marker.material.color.setHex(ce.buildable ? 0x44dd66 : 0xe0483c);
+    marker.visible = true; requestDraw();
+  }
+
   function buildScene(){
     scene = new T.Scene();
-    scene.background = new T.Color(0x6fa86a);
+    scene.background = new T.Color(0xa9cfa2);
+    scene.fog = new T.Fog(0xa9cfa2, 260, 620);                  // difumina el borde lejano de la tierra exterior
     const half = new T.HemisphereLight(0xffffff, 0x4a6b3a, 1.0);
     const sun = new T.DirectionalLight(0xfff1d0, 1.6);
-    sun.position.set(-12, 24, 14);
+    sun.position.set(-18, 36, 22);
     scene.add(half, sun);
-    // Terreno provisional (M3D-3 construirá el terreno y la cuadrícula reales)
-    const g = new T.Mesh(new T.PlaneGeometry(120, 120), new T.MeshLambertMaterial({color: 0x7fb873}));
-    g.rotation.x = -Math.PI / 2;
-    scene.add(g);
-    camera = new T.PerspectiveCamera(W3D_CFG.camFov, 1, 0.5, 400);
+    camera = new T.PerspectiveCamera(W3D_CFG.camFov, 1, 1, 900);
+    buildTerrain();
     view = {x: 0, z: 0, d: W3D_CFG.camDistance};
     placeCamera();                       // de frente: la cámara mira hacia −z (norte)
   }
@@ -269,6 +378,11 @@ const W3D_CFG = {
   }
 
   window.World3D = { supported, show, hide, toggle, isOn: () => on, cfg: W3D_CFG, center: centerView,
+    layout: {N: NN, CELL: W3D_CFG.CELL, MID, OFF, cellType, isBuildable, cellCenter, gridToLegacy, legacyToGrid},   // contrato de la cuadrícula (solo lectura)
+    info: () => { const o = {counts: {}}; for(let r = 0; r < NN; r++) for(let c = 0; c < NN; c++){ const t = cellType(r, c); o.counts[t] = (o.counts[t] || 0) + 1; }
+      if(renderer){ o.triangles = renderer.info.render.triangles; o.calls = renderer.info.render.calls; o.textures = renderer.info.memory.textures; } return o; },
+    project: (x, z, y = 0) => { if(!camera || !renderer) return null; const v = new T.Vector3(x, y, z).project(camera), r = renderer.domElement.getBoundingClientRect();   // punto del mundo → píxeles de pantalla (para etiquetas HTML en M3D-4/6)
+      return {x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height, visible: v.z < 1}; },
     getView: () => ({x: view.x, z: view.z, d: view.d, cam: camera ? camera.position.toArray() : null, dir: camera ? camera.getWorldDirection(new T.Vector3()).toArray() : null}) };
 
   if(flagOn()){

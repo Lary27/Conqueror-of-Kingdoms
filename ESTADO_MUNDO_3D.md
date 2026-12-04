@@ -6,8 +6,8 @@
 ## Resumen
 
 - **Estado:** en curso.
-- **Último bloque completado:** M3D-2 (4 dic 2026, Claude). Antes: M3D-1 y M3D-0.
-- **Siguiente bloque:** M3D-3 — Terreno ampliado, cuadrícula y celdas mayores.
+- **Último bloque completado:** M3D-3 (4 dic 2026, Claude). Antes: M3D-2, M3D-1 y M3D-0.
+- **Siguiente bloque:** M3D-4 — Castillo fijo: integración del modelo base.
 - **Activo disponible:** un GLB de castillo básico/nivel 1, aportado por el dueño.
 - **Activos que faltan:** GLB de las etapas 2–6 y modelos de los demás edificios. No se consideran existentes hasta recibirlos.
 - **Decisión del dueño:** castillo principal y murallas en posiciones fijas; el jugador escoge dónde colocar los demás edificios (botón 🔨, vista previa verde/roja, girar/construir/✕).
@@ -21,7 +21,7 @@
 - [x] M3D-0 Auditoría técnica y contrato del mundo 3D (4 dic 2026, Claude)
 - [x] M3D-1 Renderizador 3D aislado con el GLB de prueba (4 dic 2026, Claude)
 - [x] M3D-2 Cámara 3D y gestos móviles (4 dic 2026, Claude)
-- [ ] M3D-3 Terreno ampliado, cuadrícula y celdas mayores
+- [x] M3D-3 Terreno ampliado, cuadrícula y celdas mayores (4 dic 2026, Claude)
 - [ ] M3D-4 Castillo fijo: integración del modelo base
 - [ ] M3D-5 Sistema de seis etapas visuales del castillo
 - [ ] M3D-6 Colocación libre de edificios (excepto castillo y murallas)
@@ -56,6 +56,17 @@
 - **No realizadas:** Android real (sensación, sensibilidad y velocidad del pellizco con dedos reales), choque con ventanas/HUD del juego completo (la prueba usó una página mínima), tutorial real.
 - **Límites conocidos:** la sensibilidad del zoom está sin ajustar con un teléfono real (`camMinDist/camMaxDist/panLimit` en `W3D_CFG`); el terreno sigue siendo provisional.
 - **Siguiente:** M3D-3.
+
+### M3D-3 — COMPLETADO (4 dic 2026, Claude)
+- **Archivos:** solo `world3d.js` (más estado/historial/CLAUDE.md). `index.html`, `vendor/`, Supabase y datos del juego sin cambios.
+- **Qué hace:** terreno 3D con cuadrícula lógica **21×21** (antes 15×15), celdas de **6 unidades** (antes 4; +50 %), castillo 3×3 fijo y centrado (celda r10,c10; 16,2 unidades de lado). Tipos de celda (`World3D.layout.cellType`): castillo 9, **muralla 63 + puerta 1** (anillo a ±8 celdas, puerta al sur, torres en las esquinas y junto a la puerta; **provisional**, sin GLB de muralla), **camino 23** (anillo-plaza a ±2 del castillo + avenida sur que cruza la puerta y sigue por fuera), **libres/construibles 195** (interior de la muralla) y **exterior 150** (franja de 2 celdas fuera de la muralla, no construible por ahora). Cuadrícula dibujada solo sobre celdas construibles, borde del terreno marcado, tierra exterior con niebla suave y 220 árboles decorativos SOLO fuera de la cuadrícula (nunca sobre celdas construibles ni sobre la avenida). Un toque resalta la celda (verde = construible, rojo = no) y el evento `world3d:tap` ahora trae `r, c, gidx, idx, type, buildable`. Cámara: zoom inicial 105 (castillo, plaza y primeras celdas libres a la vista), zoom 28–190, el punto de mira queda dentro del terreno (a ≥2 celdas del borde). Nuevas utilidades de solo lectura: `World3D.layout` (`cellType`, `isBuildable`, `cellCenter`, `gridToLegacy`, `legacyToGrid`), `World3D.project(x,z)` (mundo → píxeles, para etiquetas HTML en M3D-4/6) e `World3D.info()`. Todo el trazado depende de `N`, `CELL`, `wallHalf` y `plazaHalf` en `W3D_CFG`.
+- **Contrato de índices (sin migrar datos):** `idx` NUEVO = `r·21 + c`. `idx` ANTIGUO = `r'·15 + c'` con `r = r' + 3`, `c = c' + 3` (la cuadrícula antigua queda embebida en el centro). El evento `world3d:tap` conserva `idx` = índice ANTIGUO (−1 si cae fuera de la zona antigua) para seguir siendo compatible con los datos actuales, y añade `gidx` = índice NUEVO. Castillo: antiguo 112 → nuevo 220. Muralla tocable antigua (idx 202 = r13,c7) → por desfase caería en (16,10), pero la puerta nueva está en (18,10) (idx nuevo 388): **M3D-4 debe decidir** a qué celda se vincula la acción «Muralla».
+- **Plan de migración (NO ejecutado; requiere autorización del dueño y va junto a M3D-6):** (1) convertir cada idx antiguo `i` en `(⌊i/15⌋+3)·21 + (i mod 15)+3` en `player_buildings.cells`, `state.grid` y `state.buildQueues[].idx`; (2) migración SQL idempotente con marca de versión de cuadrícula para no aplicarla dos veces, con prueba en seco antes; (3) migración local versionada en `sanitizeState` sin borrar `localStorage`; (4) cliente y servidor pasan a 21×21 a la vez; (5) `build_start` admite `p_idx` 0..999, así que 441 celdas caben sin cambiar el esquema. Hasta entonces el 3D solo lee; el juego sigue en 15×15.
+- **Pruebas ejecutadas (Chromium 158 sin pantalla con WebGL por software, Playwright, eventos táctiles reales por CDP, página mínima que imita `#viewport`/`#world` servida por HTTP local):** 30 comprobaciones OK: conteo de celdas por tipo (suma 441), ida y vuelta exacta de las 225 celdas antiguas, castillo 112→(10,10), tipos esperados en celdas concretas, toques en castillo/camino/libre/muralla/puerta/exterior con índices correctos, tope de zoom 28 y 190, límites de desplazamiento en las 4 direcciones (±51), dirección de cámara idéntica tras mover/zoom (sin giro), castillo visible en la vista inicial en 390×630, 360×640, 412×915 y 800×360, vuelve al 2D, sin errores de JavaScript. Capturas revisadas a ojo (vista inicial, zoom lejano, esquina con árboles, puerta). Render medido: ≈18.900 triángulos, 7 llamadas de dibujo, 2 texturas. `node --check world3d.js` y las 7 pruebas Node existentes en verde (16+50+42+35+26+34+19). `index.html` idéntico byte a byte.
+- **No realizadas:** Android real (legibilidad, fluidez, tamaño de toque con dedos reales), FPS/memoria reales (el render por software no es representativo), HUD/ventanas/tutorial del juego completo (la prueba usó una página mínima, así que «no reducir el área del mundo por el HUD» está sin verificar), GitHub Pages, Supabase.
+- **Decisiones del dueño pendientes de confirmar (todas editables en `W3D_CFG`):** (a) tamaño 21×21 (el plan lo daba como ejemplo; hasta 31×31); (b) muralla a ±8 con interior construible de 15×15, en vez de conservar el anillo antiguo a ±6; (c) si la franja exterior de 2 celdas será construible en el futuro; (d) vínculo de la acción «Muralla» con la puerta.
+- **Límites conocidos:** muralla y torres son bloques provisionales; árboles y color del terreno son decorativos; la textura del suelo se genera por código (no hay arte final); el castillo sigue fijo en etapa 1 (M3D-4/5); sin sombras (M3D-8).
+- **Siguiente:** M3D-4.
 
 ## Dependencias y límites
 
