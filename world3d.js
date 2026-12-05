@@ -299,6 +299,25 @@ const W3D_CFG = {
     return holder;
   }
 
+  /* M3D-4.2 · Anclaje fijo: el castillo cuelga de la ESCENA (no de la cámara) y su posición sale de la celda central reservada
+     por el mismo helper `cellCenter` que usa el resto del terreno. Y=0 (base en el suelo, lo garantiza normalizeModel).
+     Pan, zoom, resize y centerView() solo mueven la cámara: nunca tocan esta posición. */
+  function anchorCastle(obj){
+    const p = cellCenter(MID, MID);
+    obj.name = 'castle';
+    obj.position.set(p.x, 0, p.z);
+    obj.updateMatrixWorld(true);
+    return obj;
+  }
+  /* Solo lectura: dónde está el castillo (mundo, celda lógica y huella). null si aún no se cargó. */
+  function castleInfo(){
+    if(!castle) return null;
+    castle.updateMatrixWorld(true);
+    const b = new T.Box3().setFromObject(castle), pos = castle.getWorldPosition(new T.Vector3());
+    return {x: pos.x, y: pos.y, z: pos.z, r: Math.round(pos.z / W3D_CFG.CELL) + MID, c: Math.round(pos.x / W3D_CFG.CELL) + MID,
+      min: b.min.toArray(), max: b.max.toArray(), parentIsScene: castle.parent === scene};
+  }
+
   async function ensureLoaded(){
     if(castle || failed) return !failed;
     if(loading) return false;
@@ -322,7 +341,7 @@ const W3D_CFG = {
       cv.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('Se perdió el contexto 3D'); });
       buildScene();
       const gltf = await new GLTFLoader().loadAsync(W3D_CFG.castleGlb);
-      castle = normalizeModel(gltf.scene);
+      castle = anchorCastle(normalizeModel(gltf.scene));
       scene.add(castle);
       vp().appendChild(cv);
       return true;
@@ -382,6 +401,7 @@ const W3D_CFG = {
 
   window.World3D = { supported, show, hide, toggle, isOn: () => on, cfg: W3D_CFG, center: centerView,
     layout: {N: NN, CELL: W3D_CFG.CELL, MID, OFF, cellType, isBuildable, cellCenter, gridToLegacy, legacyToGrid},   // contrato de la cuadrícula (solo lectura)
+    castleInfo,   // M3D-4.2: posición/huella del castillo en el mundo (solo lectura)
     info: () => { const o = {counts: {}}; for(let r = 0; r < NN; r++) for(let c = 0; c < NN; c++){ const t = cellType(r, c); o.counts[t] = (o.counts[t] || 0) + 1; }
       if(renderer){ o.triangles = renderer.info.render.triangles; o.calls = renderer.info.render.calls; o.textures = renderer.info.memory.textures; } return o; },
     project: (x, z, y = 0) => { if(!camera || !renderer) return null; const v = new T.Vector3(x, y, z).project(camera), r = renderer.domElement.getBoundingClientRect();   // punto del mundo → píxeles de pantalla (para etiquetas HTML en M3D-4/6)

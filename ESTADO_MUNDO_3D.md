@@ -23,7 +23,7 @@
 - [x] M3D-1 Renderizador 3D aislado con el GLB de prueba (4 dic 2026, Claude)
 - [x] M3D-2 Cámara 3D y gestos móviles (4 dic 2026, Claude)
 - [x] M3D-3 Terreno ampliado, cuadrícula y celdas mayores (4 dic 2026, Claude)
-- [ ] M3D-4 Castillo fijo: integración del modelo base (en curso: M3D-4.1 auditoría COMPLETADA 4 dic 2026 → `AUDITORIA_M3D_4_1_CASTILLO.md`; M3D-4.2 a 4.8 pendientes; ver `ESTADO_M3D_SUBBLOQUES.md`)
+- [ ] M3D-4 Castillo fijo: integración del modelo base (en curso: M3D-4.1 auditoría y M3D-4.2 anclaje COMPLETADOS 4 dic 2026 → `AUDITORIA_M3D_4_1_CASTILLO.md`; M3D-4.3 a 4.8 pendientes; ver `ESTADO_M3D_SUBBLOQUES.md`)
 - [ ] M3D-5 Sistema de seis etapas visuales del castillo
 - [ ] M3D-6 Colocación libre de edificios (excepto castillo y murallas)
 - [ ] M3D-7 Catálogo y carga de modelos GLB de edificios
@@ -83,8 +83,13 @@
 - **Conteo real:** 2.601 celdas = 1.296 libres + 221 camino (216 dentro + 5 de avenida fuera) + 9 castillo + 159 muralla + 1 puerta + 915 exterior, igual que las cifras de este documento. Puerta (45,25) = idx nuevo 2320; castillo antiguo 112 → (25,25) = 1300; muralla antigua 202 → (31,25) = 1606.
 - **Pruebas ejecutadas (Chromium sin pantalla, WebGL por software, Playwright, toques reales por CDP):** 32 comprobaciones OK: las 2.601 celdas comparadas una a una con una implementación independiente en Python, conteo por tipo, ida y vuelta exacta de las 225 celdas antiguas, toques en castillo/plaza/celda libre/muralla/puerta/avenida exterior con índices correctos, topes de zoom 28 y 480, límites de desplazamiento ±141 en las 4 direcciones, dirección de cámara sin cambio, castillo visible en 390×630, 360×640, 412×915 y 800×360, vuelta al 2D, sin errores de JavaScript. Captura del zoom lejano revisada a ojo. Render: ≈31.470 triángulos, 7 llamadas, 2 texturas. `node --check world3d.js` y las 7 pruebas Node existentes en verde.
 - **No realizadas:** Android real, FPS/memoria reales, HUD/tutorial del juego completo (página mínima), GitHub Pages, Supabase.
-- **Siguiente:** M3D-4.2 (solo cuando el dueño lo ordene).
-- **Siguiente:** M3D-4.2 (solo cuando el dueño lo ordene).
+- **Siguiente:** (ver M3D-4.2 abajo).
+
+### M3D-4.2 — COMPLETADO (4 dic 2026, Claude) · anclaje fijo del castillo
+- **Archivos:** `world3d.js` (`anchorCastle`, `World3D.castleInfo`), nuevo `test_m3d4_2_castillo.py`. Cuadrícula, muralla, cámara y escala sin cambios.
+- **Resultado:** el castillo queda en la celda central (25,25) = idx antiguo 112, posición mundial (0,0,0), base en y=0, huella ≤ 90 % de la zona 3×3 y centrada; cuelga de la escena, así que pan/zoom/resize/`center()` no lo mueven.
+- **Pruebas:** 28 ✓ (nuevas) + 32 ✓ de M3D-3 + 7 pruebas Node + `node --check`. No probado: Android real, rendimiento, HUD del juego completo.
+- **Siguiente:** M3D-4.3 (solo cuando el dueño lo ordene).
 
 ## Dependencias y límites
 
