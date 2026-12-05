@@ -24,7 +24,7 @@
 - [x] M3D-1 Renderizador 3D aislado con el GLB de prueba (4 dic 2026, Claude)
 - [x] M3D-2 Cámara 3D y gestos móviles (4 dic 2026, Claude)
 - [x] M3D-3 Terreno ampliado, cuadrícula y celdas mayores (4 dic 2026, Claude)
-- [ ] M3D-4 Castillo fijo: integración del modelo base (en curso: M3D-4.1 auditoría y M3D-4.2 anclaje COMPLETADOS 4 dic 2026 → `AUDITORIA_M3D_4_1_CASTILLO.md`; M3D-4.3 a 4.8 pendientes; ver `ESTADO_M3D_SUBBLOQUES.md`)
+- [ ] M3D-4 Castillo fijo: integración del modelo base (en curso: M3D-4.1 auditoría, M3D-4.2 anclaje, M3D-4.3 identidad y M3D-4.4 nivel real COMPLETADOS 4 dic 2026 → `AUDITORIA_M3D_4_1_CASTILLO.md`; M3D-4.5 a 4.8 pendientes; ver `ESTADO_M3D_SUBBLOQUES.md`)
 - [ ] M3D-5 Sistema de seis etapas visuales del castillo
 - [ ] M3D-6 Colocación libre de edificios (excepto castillo y murallas)
 - [ ] M3D-7 Catálogo y carga de modelos GLB de edificios
@@ -91,6 +91,20 @@
 - **Resultado:** el castillo queda en la celda central (25,25) = idx antiguo 112, posición mundial (0,0,0), base en y=0, huella ≤ 90 % de la zona 3×3 y centrada; cuelga de la escena, así que pan/zoom/resize/`center()` no lo mueven.
 - **Pruebas:** 28 ✓ (nuevas) + 32 ✓ de M3D-3 + 7 pruebas Node + `node --check`. No probado: Android real, rendimiento, HUD del juego completo.
 - **Siguiente:** M3D-4.3 (solo cuando el dueño lo ordene).
+
+### M3D-4.3 — COMPLETADO (4 dic 2026, Claude) · identidad e instancia única del castillo
+- **Archivos:** `world3d.js` (`castleIdentity`, `bindCastle`, `watchBind`, `castleStatus`, carga con promesa única), nuevo `test_m3d4_3_castillo.py`. Cuadrícula, muralla, cámara, gestos, escala, posición y `index.html` sin cambios.
+- **Resultado:** el castillo 3D es UNA instancia (`userData.isCastle`) ligada a la celda `bld:'castle'` de la partida (idx antiguo 112 = (25,25) = gidx 1300). La identidad se lee siempre fresca de `state.grid` (sin guardar referencias ni estado propio). Si la partida llega tarde se liga sola; varios `show()` simultáneos comparten una carga; reentrar/ocultar no duplica. Nueva API de solo lectura `World3D.castle()`.
+- **Pruebas:** 20 ✓ nuevas + 28 ✓ (4.2) + 32 ✓ (M3D-3) + 7 pruebas Node + `node --check`. Detalle en `ESTADO_M3D_SUBBLOQUES.md`.
+- **No realizadas:** juego completo con `game.js` real, HUD/tutorial, Android real, GitHub Pages, Supabase.
+- **Siguiente:** M3D-4.4 (solo cuando el dueño lo ordene).
+
+### M3D-4.4 — COMPLETADO (4 dic 2026, Claude) · nivel real del castillo
+- **Archivos:** `world3d.js` (`castleLevel`, `refreshCastle`, `stageOf`, sondeo de 1 s solo con el 3D visible), nuevo `test_m3d4_4_nivel.py`. Posición, cuadrícula, cámara, gestos y modelo sin cambios.
+- **Resultado:** el 3D lee el nivel real con `getCastleLv()`, expone `lv`, `stage` (1–6, función pura de niveles 1–4/5–9/10–14/15–19/20–24/25) y `modelStage: 1` (único GLB base) en `World3D.castle()`, y emite `world3d:castlelevel` al cambiar. No se simulan modelos 2–6 (M3D-5). Inválido → último válido + aviso único.
+- **Pruebas:** 22 ✓ nuevas + 20 ✓ (4.3) + 28 ✓ (4.2) + 32 ✓ (M3D-3) + 7 pruebas Node + `node --check`.
+- **No realizadas:** juego completo con `game.js` real, HUD/tutorial, Android real, GitHub Pages, Supabase.
+- **Siguiente:** M3D-4.5 (solo cuando el dueño lo ordene).
 
 ## Dependencias y límites
 

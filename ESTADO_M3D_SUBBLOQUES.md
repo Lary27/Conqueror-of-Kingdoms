@@ -17,8 +17,8 @@ Este documento es un registro complementario; el estado maestro sigue en `ESTADO
 |---|---|---|
 | M3D-4.1 Auditoría puntual | **Completado (4-12-2026)** | `AUDITORIA_M3D_4_1_CASTILLO.md`. Hallazgo (el ZIP traía `world3d.js` 21×21) RESUELTO: M3D-3 rehecho a 51×51 el 4-12-2026 |
 | M3D-4.2 Anclaje fijo | **Completado (4-12-2026)** | `world3d.js` (`anchorCastle`, `World3D.castleInfo`) + `test_m3d4_2_castillo.py`: 28 ✓ |
-| M3D-4.3 Identidad/instancia única | Pendiente | Una representación ligada al castillo real |
-| M3D-4.4 Nivel real | Pendiente | Reflejar nivel existente, sin inventar modelos |
+| M3D-4.3 Identidad/instancia única | **Completado (4-12-2026)** | `world3d.js` (`castleIdentity`, `bindCastle`, `World3D.castle()`, carga única) + `test_m3d4_3_castillo.py`: 20 ✓ |
+| M3D-4.4 Nivel real | **Completado (4-12-2026)** | `world3d.js` (`castleLevel`, `refreshCastle`, `World3D.refresh()`, evento `world3d:castlelevel`) + `test_m3d4_4_nivel.py`: 22 ✓ |
 | M3D-4.5 Carga segura/ciclo de vida | Pendiente | Fallback y sin duplicados |
 | M3D-4.6 Murallas y puerta | Pendiente | Comprobar huella y separación |
 | M3D-4.7 Selección/panel | Pendiente | Tocar el castillo abre la acción existente |
@@ -50,6 +50,26 @@ Este documento es un registro complementario; el estado maestro sigue en `ESTADO
 - Pruebas no realizadas: Android real, FPS/memoria, juego completo con HUD, GitHub Pages. Git no verificable.
 - Riesgos/bloqueos: ninguno nuevo. El castillo sigue mostrando siempre el modelo de etapa 1 y tocarlo aún no abre su hoja (M3D-4.4 y M3D-4.7).
 - Confirmación de que el siguiente subbloque NO fue iniciado: M3D-4.3 no iniciado.
+
+### M3D-4.3 — Completado
+- Fecha: 4 de diciembre de 2026
+- Subbloque: M3D-4.3 Vinculación del castillo visual con la identidad real
+- Archivos modificados: `world3d.js` (+≈45 líneas), nuevo `test_m3d4_3_castillo.py`; registros `ESTADO_M3D_SUBBLOQUES.md`, `ESTADO_MUNDO_3D.md`, `HISTORIAL_MUNDO_3D.md` y una línea de `CLAUDE.md`. `index.html`, `game.js`, `vendor/`, Supabase y datos sin cambios.
+- Qué se hizo: (1) `castleIdentity()` lee en el momento la celda `bld:'castle'` de `state.grid` (idx antiguo real; nada guardado ni persistido). (2) `bindCastle()` marca la única instancia 3D (`userData.isCastle/bound/idx/legacyIdx`) sin moverla; si la partida aún no está lista, `watchBind()` reintenta cada 0,5 s (máx. ~30 s) y liga sin crear otro castillo. (3) `ensureLoaded()` usa una sola promesa: varios `show()` simultáneos esperan la misma carga (antes el 2.º mostraba un aviso falso de «no se pudo cargar»); además se retira cualquier otro objeto `isCastle` antes de añadir la instancia. (4) Nuevo `World3D.castle()` de solo lectura: `present, instances, bound, idx, legacyIdx (112), gidx (1300), r, c, contractOk, stateReady`. Si los datos pusieran el castillo en otra celda, `contractOk=false` + aviso no fatal en consola, y el 3D lo mantiene en el centro.
+- Pruebas ejecutadas (Chromium sin pantalla, WebGL por software; página mínima que imita `state`/`getCastleLv` del juego): 20 ✓ — identidad leída antes de cargar; 1 instancia; ligado a idx 112 = (25,25) = gidx 1300; entrar/salir 6 veces y 3 `show()` simultáneos → 1 instancia y 1 sola petición del GLB; `state` reasignado (reinicio) → identidad fresca; castillo en otra celda → detectado sin moverlo ni duplicarlo; partida que llega tarde → se liga sola; GLB bloqueado → vuelve al 2D sin instancia (comportamiento de M3D-1 intacto); sin errores de JavaScript. Regresión: `test_m3d4_2_castillo.py` 28 ✓, `test_m3d3_terreno.py` 32 ✓, 7 pruebas Node (222 comprobaciones) y `node --check` de todos los .js en verde.
+- Pruebas no realizadas: juego completo (`index.html` con `game.js` real, HUD, tutorial), Android real, GitHub Pages, Supabase, rendimiento. Git no verificable (el ZIP no trae `.git`).
+- Riesgos/bloqueos: ninguno nuevo. El nivel todavía NO se lee (es M3D-4.4); tocar el castillo sigue sin abrir su hoja (M3D-4.7); si el GLB falla sigue sin placeholder ni reintento (M3D-4.5).
+- Confirmación de que el siguiente subbloque NO fue iniciado: M3D-4.4 no iniciado.
+
+### M3D-4.4 — Completado
+- Fecha: 4 de diciembre de 2026
+- Subbloque: M3D-4.4 Nivel real del castillo y sincronización visual básica
+- Archivos modificados: `world3d.js` (+≈30 líneas), nuevo `test_m3d4_4_nivel.py`; registros `ESTADO_M3D_SUBBLOQUES.md`, `ESTADO_MUNDO_3D.md`, `HISTORIAL_MUNDO_3D.md`, una línea de `CLAUDE.md`. `index.html`, `game.js`, Supabase y datos sin cambios.
+- Qué se hizo: `castleLevel()` lee `getCastleLv()` (fuente real; no duplica su lógica) y valida entero 1…`CONFIG.maxCastleLv` (25 si no existe). `refreshCastle()` actualiza `userData.lv/stage` de la instancia y emite `world3d:castlelevel` ({lv, stage, prev}) solo cuando cambia. `stageOf(lv)` es función pura (1–4, 5–9, 10–14, 15–19, 20–24, 25 → etapas 1–6) y solo informa: el modelo sigue siendo el GLB único (`modelStage: 1`); las 6 etapas visuales y su animación son M3D-5. Como `game.js` no tiene evento de «nivel cambió», mientras el 3D está visible se lee el nivel cada 1 s (solo lee un número, no dibuja); al ocultarse se detiene y al volver a mostrarse se pone al día. Nivel inválido/ausente → se conserva el último válido (o 1) y se avisa UNA vez en consola (no fatal). `World3D.castle()` suma `lv, lvValid, stage, lvShown, modelStage`; nuevo `World3D.refresh()`.
+- Pruebas ejecutadas (Chromium sin pantalla, WebGL por software; página mínima que imita `state`/`getCastleLv`/`CONFIG` del juego): 22 ✓ — nivel inicial; cambios a 2, 4 y 5 detectados solos; eventos solo en cambios; castillo sin cambio de posición/tamaño; límites de etapa 9/10/14/15/19/20/24/25; `refresh()`; sin sondeo con el 3D oculto y puesta al día al volver; partida cargada en nivel 12; valores inválidos ('x', 999, 2.5) conservan el último válido con un solo aviso y se recupera; sin `getCastleLv` no se rompe; sin errores de JS. Regresión: 4.3 (20 ✓), 4.2 (28 ✓), M3D-3 (32 ✓), 7 pruebas Node (222) y `node --check` de todos los .js.
+- Pruebas no realizadas: juego completo con `game.js` real (mejora real de castillo, servidor R4.3c), HUD/tutorial, Android real, GitHub Pages, Supabase. Git no verificable.
+- Riesgos/bloqueos: la detección es por lectura cada 1 s (retardo ≤ 1 s tras confirmarse la mejora); si el dueño autoriza más adelante un gancho mínimo en `game.js`, bastaría llamar a `World3D.refresh()`. Los niveles 0/null/NaN en los datos los convierte `getCastleLv()` en 1 antes de llegar al 3D.
+- Confirmación de que el siguiente subbloque NO fue iniciado: M3D-4.5 no iniciado.
 
 ### Plantilla para cada cierre
 - Fecha:

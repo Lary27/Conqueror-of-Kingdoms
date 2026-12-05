@@ -4,6 +4,8 @@
    │               M3D-1 = modo de prueba con el castillo. M3D-2 = cámara y gestos: 1 dedo/arrastre DESPLAZA el mapa (4 direcciones, nunca gira), 2 dedos (pellizco) o rueda = zoom.
    │               M3D-3 = terreno ampliado: cuadrícula lógica N×N (51×51, confirmada por el dueño), celdas de 6 unidades, caminos, muralla provisional con puerta,
    │               zona exterior con árboles y resalte de la celda tocada. Los datos del juego NO se tocan: la correspondencia con el índice antiguo (15×15) es solo de lectura.
+   │               M3D-4.3 = el castillo 3D es UNA sola instancia ligada al castillo real de la partida (celda bld:'castle' de state.grid, leída en el momento; no guarda estado propio).
+   │               M3D-4.4 = el 3D conoce el nivel REAL del castillo (getCastleLv) y su etapa visual (solo dato: el modelo sigue siendo el GLB único de prueba; las 6 etapas son M3D-5).
    │ ACTIVAR:      Añade ?m3d=1 a la dirección del juego (o en la consola: localStorage.setItem('cok-m3d','1')). Sin eso este archivo
    │               no descarga Three.js, no crea botones y el juego se ve exactamente igual que antes.
    │ SEGURIDAD:    Si WebGL no existe, el GLB no descarga o el contexto WebGL se pierde, se vuelve solo al mapa 2D (#world).
@@ -63,7 +65,7 @@ const W3D_CFG = {
   const panLim = () => NN * W3D_CFG.CELL / 2 + W3D_CFG.panMargin;
 
   let T = null;                 // módulo THREE (carga diferida)
-  let on = false, loading = false, failed = false;
+  let on = false, loadPromise = null, failed = false, bindTimer = 0, lvTimer = 0, lvShown = 0, lvWarned = false;
   let renderer = null, scene = null, camera = null, castle = null, ro = null, marker = null;
   let view = {x: 0, z: 0, d: W3D_CFG.camDistance};   // punto de mira sobre el terreno y distancia (la orientación NO cambia nunca)
   let rafId = 0;
@@ -318,10 +320,73 @@ const W3D_CFG = {
       min: b.min.toArray(), max: b.max.toArray(), parentIsScene: castle.parent === scene};
   }
 
-  async function ensureLoaded(){
-    if(castle || failed) return !failed;
-    if(loading) return false;
-    loading = true;
+  /* M3D-4.3 · Identidad real del castillo. La verdad es la celda `bld:'castle'` de state.grid (idx ANTIGUO, hoy 112). Se lee SIEMPRE en el momento
+     (state es una variable global del juego que puede reasignarse): aquí no se guarda ninguna referencia a celdas ni se crea estado persistente. */
+  function castleIdentity(){
+    try{
+      if(typeof state === 'undefined' || !state || !Array.isArray(state.grid)) return null;      // la partida aún no está lista
+      const i = state.grid.findIndex(x => x && x.bld === 'castle');
+      if(i < 0) return null;
+      const g = legacyToGrid(i);
+      return {idx: i, grid: g, contractOk: !!(g && g.r === MID && g.c === MID)};
+    }catch(_){ return null; }
+  }
+  function castleCount(){ let n = 0; if(scene) scene.traverse(o => { if(o.userData && o.userData.isCastle) n++; }); return n; }
+  /* Vincula la instancia visual con el castillo real (solo marca userData; NO mueve nada: la posición es contractual, M3D-4.2). Devuelve true si ya está ligada. */
+  function bindCastle(){
+    if(!castle) return false;
+    const id = castleIdentity(), u = castle.userData;
+    u.isCastle = true; u.bld = 'castle';
+    u.legacyIdx = gridToLegacy(MID, MID);                 // idx antiguo de la celda central reservada (112)
+    u.bound = !!id; u.idx = id ? id.idx : null;
+    if(id && !id.contractOk) console.warn('[World3D] el castillo de la partida (idx ' + id.idx + ') no está en la celda central reservada; el 3D lo mantiene en el centro');
+    return u.bound;
+  }
+  /* Si la partida aún no estaba lista al abrir el 3D, espera (máx. ~30 s) y vincula sin crear otro castillo. */
+  function watchBind(){
+    if(bindTimer || !castle || bindCastle()) return;
+    let tries = 0;
+    bindTimer = setInterval(() => { if(bindCastle() || ++tries >= 60){ clearInterval(bindTimer); bindTimer = 0; } }, 500);
+  }
+  /* M3D-4.4 · Nivel real. La verdad es getCastleLv() del juego (lee la celda bld:'castle'); aquí NO se duplica esa lógica ni se guarda como verdad.
+     Valor inválido o ausente → se conserva el último nivel válido (o 1) y se avisa UNA vez en consola (no fatal). */
+  const stageOf = lv => lv >= 25 ? 6 : lv >= 20 ? 5 : lv >= 15 ? 4 : lv >= 10 ? 3 : lv >= 5 ? 2 : 1;   // niveles 1–4, 5–9, 10–14, 15–19, 20–24, 25 (función pura; el modelo por etapa llega en M3D-5)
+  function castleLevel(){
+    let raw = null, max = 25;
+    try{ if(typeof CONFIG !== 'undefined' && CONFIG && Number.isFinite(CONFIG.maxCastleLv)) max = CONFIG.maxCastleLv; }catch(_){}
+    try{ if(typeof getCastleLv === 'function') raw = getCastleLv(); }catch(_){ raw = null; }
+    if(Number.isInteger(raw) && raw >= 1 && raw <= max){ lvWarned = false; return {lv: raw, valid: true}; }
+    if(!lvWarned){ lvWarned = true; console.warn('[World3D] nivel del castillo no válido (' + raw + '); se conserva el último válido'); }
+    return {lv: lvShown || 1, valid: false};
+  }
+  /* Lee el nivel real y, si cambió, actualiza el dato visual y avisa con el evento `world3d:castlelevel` ({lv, stage, prev}). Devuelve el nivel mostrado. */
+  function refreshCastle(){
+    if(!castle) return 0;
+    const {lv} = castleLevel(), prev = lvShown;
+    castle.userData.lv = lv; castle.userData.stage = stageOf(lv);
+    if(lv !== prev){ lvShown = lv; window.dispatchEvent(new CustomEvent('world3d:castlelevel', {detail: {lv, stage: stageOf(lv), prev}})); }
+    return lv;
+  }
+  /* game.js no emite un evento de «nivel del castillo cambió»: mientras el 3D está visible se consulta cada segundo (solo lee un número; no dibuja). */
+  function startLvWatch(){ if(!lvTimer) lvTimer = setInterval(refreshCastle, 1000); }
+  function stopLvWatch(){ if(lvTimer){ clearInterval(lvTimer); lvTimer = 0; } }
+
+  /* Solo lectura y siempre fresco: ¿existe el castillo 3D?, ¿cuántas instancias hay?, ¿está ligado al castillo real? */
+  function castleStatus(){
+    const id = castleIdentity();
+    return {present: !!castle, instances: castleCount(), bound: !!(castle && castle.userData.bound), idx: id ? id.idx : null, legacyIdx: gridToLegacy(MID, MID),
+      gidx: MID * NN + MID, r: MID, c: MID, contractOk: id ? id.contractOk : null, stateReady: !!id,
+      ...(() => { const q = castleLevel(); return {lv: q.lv, lvValid: q.valid, stage: stageOf(q.lv), lvShown, modelStage: 1}; })()};   // modelStage 1 = el único GLB (modelo de prueba base)
+  }
+
+  /* Una sola carga aunque show() se llame varias veces a la vez: todos esperan la misma promesa (sin peticiones ni castillos duplicados). */
+  function ensureLoaded(){
+    if(castle) return Promise.resolve(true);
+    if(failed) return Promise.resolve(false);
+    if(!loadPromise) loadPromise = loadOnce().finally(() => { loadPromise = null; });
+    return loadPromise;
+  }
+  async function loadOnce(){
     try{
       T = await import(W3D_CFG.three);
       const { GLTFLoader } = await import(W3D_CFG.loader);
@@ -341,15 +406,19 @@ const W3D_CFG = {
       cv.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('Se perdió el contexto 3D'); });
       buildScene();
       const gltf = await new GLTFLoader().loadAsync(W3D_CFG.castleGlb);
-      castle = anchorCastle(normalizeModel(gltf.scene));
+      const inst = anchorCastle(normalizeModel(gltf.scene));
+      inst.userData.isCastle = true;
+      scene.children.filter(o => o.userData && o.userData.isCastle).forEach(o => scene.remove(o));   // nunca dos castillos en la escena
+      castle = inst;
       scene.add(castle);
+      bindCastle(); refreshCastle();
       vp().appendChild(cv);
       return true;
     }catch(err){
       failed = true;
       console.warn('[World3D] no se pudo iniciar:', err);
       return false;
-    }finally{ loading = false; }
+    }
   }
 
   function fail(msg){
@@ -374,11 +443,13 @@ const W3D_CFG = {
     if(window.ResizeObserver && !ro){ ro = new ResizeObserver(sizeRenderer); ro.observe(host); }
     sizeRenderer();
     updateBtn();
+    watchBind();                              // M3D-4.3: liga el castillo 3D a la partida (espera si aún no está lista)
+    refreshCastle(); startLvWatch();          // M3D-4.4: nivel real al abrir y mientras está visible
     return true;
   }
 
   function hide(){
-    on = false; ptrs.clear(); gesture = null;
+    on = false; ptrs.clear(); gesture = null; stopLvWatch();
     const w = w2d(); if(w) w.style.visibility = '';
     if(renderer) renderer.domElement.style.display = 'none';
     setOverlay(null);
@@ -402,6 +473,8 @@ const W3D_CFG = {
   window.World3D = { supported, show, hide, toggle, isOn: () => on, cfg: W3D_CFG, center: centerView,
     layout: {N: NN, CELL: W3D_CFG.CELL, MID, OFF, cellType, isBuildable, cellCenter, gridToLegacy, legacyToGrid},   // contrato de la cuadrícula (solo lectura)
     castleInfo,   // M3D-4.2: posición/huella del castillo en el mundo (solo lectura)
+    refresh: refreshCastle,   // M3D-4.4: fuerza la lectura del nivel real (devuelve el nivel mostrado)
+    castle: castleStatus,   // M3D-4.3: identidad del castillo 3D (instancias, ligado a la partida, idx real) · solo lectura
     info: () => { const o = {counts: {}}; for(let r = 0; r < NN; r++) for(let c = 0; c < NN; c++){ const t = cellType(r, c); o.counts[t] = (o.counts[t] || 0) + 1; }
       if(renderer){ o.triangles = renderer.info.render.triangles; o.calls = renderer.info.render.calls; o.textures = renderer.info.memory.textures; } return o; },
     project: (x, z, y = 0) => { if(!camera || !renderer) return null; const v = new T.Vector3(x, y, z).project(camera), r = renderer.domElement.getBoundingClientRect();   // punto del mundo → píxeles de pantalla (para etiquetas HTML en M3D-4/6)
