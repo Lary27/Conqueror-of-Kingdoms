@@ -23,7 +23,7 @@
 - [x] M3D-1 Renderizador 3D aislado con el GLB de prueba (4 dic 2026, Claude)
 - [x] M3D-2 Cámara 3D y gestos móviles (4 dic 2026, Claude)
 - [x] M3D-3 Terreno ampliado, cuadrícula y celdas mayores (4 dic 2026, Claude)
-- [ ] M3D-4 Castillo fijo: integración del modelo base
+- [ ] M3D-4 Castillo fijo: integración del modelo base (en curso: M3D-4.1 auditoría COMPLETADA 4 dic 2026 → `AUDITORIA_M3D_4_1_CASTILLO.md`; M3D-4.2 a 4.8 pendientes; ver `ESTADO_M3D_SUBBLOQUES.md`)
 - [ ] M3D-5 Sistema de seis etapas visuales del castillo
 - [ ] M3D-6 Colocación libre de edificios (excepto castillo y murallas)
 - [ ] M3D-7 Catálogo y carga de modelos GLB de edificios
@@ -72,6 +72,19 @@
 - **Decisiones del dueño (4 dic 2026):** CONFIRMADO 51×51; CONFIRMADO que la acción «Muralla» se vincula a la puerta nueva (el dueño escribió «388», que era el índice de la puerta en la propuesta anterior de 21×21; en 51×51 la puerta es (45,25) = idx **2320**, y el idx 388 sería una celda exterior al norte: se usa 2320). Siguen por confirmar (editables en `W3D_CFG`): muralla a ±20 con camino perimetral interior y si la franja exterior de 5 celdas será construible.
 - **Límites conocidos:** muralla y torres son bloques provisionales; árboles y color del terreno son decorativos; la textura del suelo se genera por código; el castillo sigue fijo en etapa 1 (M3D-4/5); sin sombras (M3D-8).
 - **Siguiente:** M3D-4.
+
+### M3D-4.1 — COMPLETADO (4 dic 2026, Claude) · auditoría de solo lectura
+- **Archivos:** solo documentación (`AUDITORIA_M3D_4_1_CASTILLO.md` nuevo). Código, Supabase y datos sin cambios.
+- **Discrepancia detectada:** el ZIP revisado contenía un `world3d.js` con N=21 (wallHalf 8, 441 celdas), no el 51×51 descrito arriba en M3D-3. **Resuelta:** el dueño ordenó «Rehacer» y el 4 dic 2026 se rehízo M3D-3 a 51×51 (ver abajo).
+
+### M3D-3 REHECHO a 51×51 (4 dic 2026, Claude) · tras la orden «Rehacer»
+- **Archivos:** `world3d.js` y `test_m3d3_terreno.py` (más `CLAUDE.md` y estos registros). `index.html`, `vendor/`, Supabase y datos sin cambios.
+- **Qué cambió respecto a la versión 21×21 del ZIP:** `N` 21→51, `wallHalf` 8→20, nuevo `innerRoad` 19 (camino perimetral pegado a la cara interior de la muralla), avenida este-oeste dentro de la muralla (plaza → camino perimetral), `camMaxDist` 190→480, árboles 220→520 (repartidos hasta 150 unidades fuera del borde), tierra exterior 900→2.400 unidades, niebla 700–1.700, plano lejano de cámara 2.600, textura del suelo 24 px/celda (1.224²). Sin cambios: `CELL` 6, cámara/gestos, castillo, resalte de celda, API `World3D`.
+- **Conteo real:** 2.601 celdas = 1.296 libres + 221 camino (216 dentro + 5 de avenida fuera) + 9 castillo + 159 muralla + 1 puerta + 915 exterior, igual que las cifras de este documento. Puerta (45,25) = idx nuevo 2320; castillo antiguo 112 → (25,25) = 1300; muralla antigua 202 → (31,25) = 1606.
+- **Pruebas ejecutadas (Chromium sin pantalla, WebGL por software, Playwright, toques reales por CDP):** 32 comprobaciones OK: las 2.601 celdas comparadas una a una con una implementación independiente en Python, conteo por tipo, ida y vuelta exacta de las 225 celdas antiguas, toques en castillo/plaza/celda libre/muralla/puerta/avenida exterior con índices correctos, topes de zoom 28 y 480, límites de desplazamiento ±141 en las 4 direcciones, dirección de cámara sin cambio, castillo visible en 390×630, 360×640, 412×915 y 800×360, vuelta al 2D, sin errores de JavaScript. Captura del zoom lejano revisada a ojo. Render: ≈31.470 triángulos, 7 llamadas, 2 texturas. `node --check world3d.js` y las 7 pruebas Node existentes en verde.
+- **No realizadas:** Android real, FPS/memoria reales, HUD/tutorial del juego completo (página mínima), GitHub Pages, Supabase.
+- **Siguiente:** M3D-4.2 (solo cuando el dueño lo ordene).
+- **Siguiente:** M3D-4.2 (solo cuando el dueño lo ordene).
 
 ## Dependencias y límites
 

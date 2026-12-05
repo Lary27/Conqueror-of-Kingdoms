@@ -1,7 +1,7 @@
 import threading, http.server, socketserver, functools, json, sys, os
 from playwright.sync_api import sync_playwright
-ROOT='/home/claude/Conqueror-of-Kingdoms-main'
-OUT='/home/claude/shots'; os.makedirs(OUT,exist_ok=True)
+ROOT=os.path.dirname(os.path.abspath(__file__))
+OUT=os.environ.get('SHOTS','/tmp/shots'); os.makedirs(OUT,exist_ok=True)
 open(ROOT+'/_m3d_test.html','w').write('''<!doctype html><meta name=viewport content="width=device-width,initial-scale=1">
 <body style="margin:0;background:#123"><div id=viewport style="position:absolute;inset:0;overflow:hidden"><div id=world style="width:100%;height:100%;background:#444">2D</div></div>
 <script type=module src=world3d.js></script>''')
@@ -10,6 +10,16 @@ class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*a): pass
 srv=socketserver.TCPServer(('127.0.0.1',0),Q); port=srv.server_address[1]
 threading.Thread(target=srv.serve_forever,daemon=True).start()
+def ptype(r,c,N=51,wh=20,ph=2,ir=19):   # implementación independiente del trazado (para comparar las 2.601 celdas)
+    m=(N-1)//2; dr=r-m; dc=c-m; ring=max(abs(dr),abs(dc))
+    if ring<=1: return 'castle'
+    if ring==wh: return 'gate' if (dr==wh and dc==0) else 'wall'
+    if dc==0 and dr>ph: return 'road'
+    if ring>wh: return 'outside'
+    if dr==0 and ring>ph: return 'road'
+    if ring==ir: return 'road'
+    if ring==ph: return 'road'
+    return 'free'
 res=[]; 
 def ok(c,m): res.append(bool(c)); print(('  ✓ ' if c else '  ✗ ')+m)
 errs=[]
@@ -26,18 +36,20 @@ with sync_playwright() as p:
     L=pg.evaluate('''()=>{const W=World3D,o={info:W.info(),lay:{N:W.layout.N,CELL:W.layout.CELL,MID:W.layout.MID,OFF:W.layout.OFF}};
       let rt=true;for(let i=0;i<225;i++){const g=W.layout.legacyToGrid(i);if(!g||W.layout.gridToLegacy(g.r,g.c)!==i||W.layout.cellType(g.r,g.c)==='void')rt=false;}
       o.rt=rt;o.c0=W.layout.gridToLegacy(0,0);o.cen=W.layout.legacyToGrid(112);o.l202=W.layout.legacyToGrid(202);o.bad=[W.layout.legacyToGrid(-1),W.layout.legacyToGrid(225)];
-      o.types=[[10,10],[10,18],[18,10],[18,9],[2,2],[12,12],[13,10],[14,14],[0,0],[20,10],[25,3]].map(a=>W.layout.cellType(...a));
-      o.xz=W.layout.cellCenter(10,10);o.xz2=W.layout.cellCenter(12,13);return o}''')
+      o.types=[[25,25],[25,45],[45,25],[45,24],[5,5],[27,27],[28,25],[29,29],[0,0],[50,25],[47,25],[47,24],[60,3]].map(a=>W.layout.cellType(...a));o.all=[];for(let r=0;r<51;r++)for(let c=0;c<51;c++)o.all.push(W.layout.cellType(r,c));
+      o.xz=W.layout.cellCenter(25,25);o.xz2=W.layout.cellCenter(27,28);return o}''')
     c=L['info']['counts']; print('   conteo',c)
-    ok(L['lay']=={'N':21,'CELL':6,'MID':10,'OFF':3},'N=21, CELL=6, centro=10, desfase antiguo→nuevo=3')
-    ok(c=={'free':195,'road':23,'castle':9,'wall':63,'gate':1,'outside':150} and sum(c.values())==441,'441 celdas = 195 libres + 23 camino + 9 castillo + 63 muralla + 1 puerta + 150 exterior')
+    ok(L['lay']=={'N':51,'CELL':6,'MID':25,'OFF':18},'N=51, CELL=6, centro=25, desfase antiguo→nuevo=18')
+    ok(c=={'free':1296,'road':221,'castle':9,'wall':159,'gate':1,'outside':915} and sum(c.values())==2601,'2.601 celdas = 1.296 libres + 221 camino + 9 castillo + 159 muralla + 1 puerta + 915 exterior')
+    exp_all=[ptype(r,cc) for r in range(51) for cc in range(51)]
+    ok(L['all']==exp_all,'las 2.601 celdas coinciden una a una con una implementación independiente en Python')
     ok(L['rt'],'las 225 celdas antiguas ↔ nuevas son un viaje de ida y vuelta exacto y caen dentro del terreno')
     ok(L['c0']==-1 and L['bad']==[None,None],'celdas fuera de la zona antigua → idx −1; índices antiguos fuera de rango → null')
-    ok(L['cen']=={'r':10,'c':10,'gidx':220},'castillo antiguo idx 112 → celda nueva (10,10), idx nuevo 220')
+    ok(L['cen']=={'r':25,'c':25,'gidx':1300},'castillo antiguo idx 112 → celda nueva (25,25), idx nuevo 1300')
     print('   muralla antigua idx 202 →',L['l202'])
-    exp=['castle','wall','gate','wall','wall','road','road','free','outside','road','void']
+    exp=['castle','wall','gate','wall','wall','road','road','free','outside','road','road','outside','void']
     ok(L['types']==exp,f"tipos de celda esperados {L['types']}")
-    ok(L['xz']=={'x':0,'z':0} and L['xz2']=={'x':18,'z':12},'cellCenter: (10,10)→(0,0); (12,13)→x=18,z=12')
+    ok(L['xz']=={'x':0,'z':0} and L['xz2']=={'x':18,'z':12},'cellCenter: (25,25)→(0,0); (27,28)→x=18,z=12')
     # ---- mostrar 3D
     pg.click('#world3dToggle'); pg.wait_for_function('World3D.isOn()',timeout=60000); pg.wait_for_timeout(800)
     ok(pg.query_selector('#world3dCanvas') is not None,'canvas 3D presente')
@@ -61,24 +73,24 @@ with sync_playwright() as p:
     pg.evaluate("window.__taps=[];addEventListener('world3d:tap',e=>__taps.push(e.detail))")
     def tapcell(r,c):
         q=pg.evaluate(f"(()=>{{const p=World3D.layout.cellCenter({r},{c});return World3D.project(p.x,p.z,0)}})()"); tap(q['x'],q['y']); return pg.evaluate('__taps[__taps.length-1]')
-    t=tapcell(10,10); ok(t['type']=='castle' and t['idx']==112 and t['gidx']==220 and not t['buildable'],f"toque en el centro → castillo, idx antiguo 112, idx nuevo 220")
-    t=tapcell(12,12) ; ok(t['type']=='road' and not t['buildable'],'toque en el anillo-plaza → camino, no construible')
+    t=tapcell(25,25); ok(t['type']=='castle' and t['idx']==112 and t['gidx']==1300 and not t['buildable'],'toque en el centro → castillo, idx antiguo 112, idx nuevo 1300')
+    t=tapcell(27,27) ; ok(t['type']=='road' and not t['buildable'],'toque en el anillo-plaza → camino, no construible')
     for i in range(4): pg.mouse.move(195,300); pg.mouse.wheel(0,200)
     pg.wait_for_timeout(200)
-    t=tapcell(14,14); ok(t['type']=='free' and t['buildable'] and t['idx']==(14-3)*15+(14-3),f"toque en celda libre (14,14) → construible, idx antiguo {(14-3)*15+(14-3)}")
+    t=tapcell(29,29); ok(t['type']=='free' and t['buildable'] and t['idx']==(29-18)*15+(29-18),f"toque en celda libre (29,29) → construible, idx antiguo {(29-18)*15+(29-18)}")
     pg.screenshot(path=OUT+'/02_celda_libre_resaltada.png')
     pg.evaluate('World3D.center()'); pg.wait_for_timeout(100)
     # zoom
     dir0=pg.evaluate('World3D.getView().dir')
     for i in range(30): pg.mouse.move(195,300); pg.mouse.wheel(0,200)
-    pg.wait_for_timeout(200); v=pg.evaluate('World3D.getView()'); ok(abs(v['d']-190)<1e-6,f"zoom mínimo tope 190 (d={v['d']:.1f})")
+    pg.wait_for_timeout(200); v=pg.evaluate('World3D.getView()'); ok(abs(v['d']-480)<1e-6,f"zoom mínimo tope 480 (d={v['d']:.1f})")
     pg.screenshot(path=OUT+'/03_zoom_lejos.png')
     for i in range(60): pg.mouse.wheel(0,-200)
     pg.wait_for_timeout(200); v=pg.evaluate('World3D.getView()'); ok(abs(v['d']-28)<1e-6,f"zoom máximo tope 28 (d={v['d']:.1f})")
     pg.screenshot(path=OUT+'/04_zoom_cerca.png')
     pg.evaluate('World3D.center()'); pg.wait_for_timeout(100)
     # pan: arrastrar mucho en 4 direcciones
-    lim=21*6/2-12
+    lim=51*6/2-12
     for (a,name) in [((330,300,60,300),'izq'),((60,300,330,300),'der'),((195,560,195,70),'arr'),((195,70,195,560),'abj')]:
         for k in range(10): drag(*a)
         v=pg.evaluate('World3D.getView()'); print('   pan',name,round(v['x'],1),round(v['z'],1))
@@ -89,9 +101,10 @@ with sync_playwright() as p:
     # tapa la muralla y exterior con zoom lejos
     for i in range(30): pg.mouse.wheel(0,200)
     pg.wait_for_timeout(150)
-    t=tapcell(2,10); ok(t['type']=='wall' and t['idx']==-1,'toque en la muralla norte (2,10) → muralla; fuera de la zona antigua idx −1')
-    t=tapcell(18,10); ok(t['type']=='gate','toque en la puerta sur (18,10) → puerta')
-    t=tapcell(19,10); ok(t['type']=='outside' or t['type']=='road','celda exterior (19,10)')
+    t=tapcell(5,25); ok(t['type']=='wall' and t['idx']==-1,'toque en la muralla norte (5,25) → muralla; fuera de la zona antigua idx −1')
+    t=tapcell(45,25); ok(t['type']=='gate' and t['gidx']==2320,'toque en la puerta sur (45,25) → puerta, idx nuevo 2320')
+    t=tapcell(47,25); ok(t['type']=='road','avenida fuera de la muralla (47,25) → camino')
+    t=tapcell(31,25); ok(t['idx']==202 and t['type'] in ('road','free'),f"celda (31,25) = muralla antigua idx 202 (tipo {t['type']})")
     pg.screenshot(path=OUT+'/06_muralla_puerta.png')
     # volver a 2D
     pg.click('#world3dToggle'); pg.wait_for_timeout(200)

@@ -2,7 +2,7 @@
    │ QUÉ ES:       Módulo ES (se carga con <script type="module">) que dibuja el castillo en 3D (Three.js + GLB) dentro de #viewport,
    │               encima del mapa 2D. Expone window.World3D = {supported, show, hide, toggle, isOn}.
    │               M3D-1 = modo de prueba con el castillo. M3D-2 = cámara y gestos: 1 dedo/arrastre DESPLAZA el mapa (4 direcciones, nunca gira), 2 dedos (pellizco) o rueda = zoom.
-   │               M3D-3 = terreno ampliado: cuadrícula lógica N×N (21×21, propuesta pendiente de confirmar), celdas de 6 unidades, caminos, muralla provisional con puerta,
+   │               M3D-3 = terreno ampliado: cuadrícula lógica N×N (51×51, confirmada por el dueño), celdas de 6 unidades, caminos, muralla provisional con puerta,
    │               zona exterior con árboles y resalte de la celda tocada. Los datos del juego NO se tocan: la correspondencia con el índice antiguo (15×15) es solo de lectura.
    │ ACTIVAR:      Añade ?m3d=1 a la dirección del juego (o en la consola: localStorage.setItem('cok-m3d','1')). Sin eso este archivo
    │               no descarga Three.js, no crea botones y el juego se ve exactamente igual que antes.
@@ -19,18 +19,19 @@ const W3D_CFG = {
   three: './vendor/three/three.module.min.js',  // Three.js r160 fijo, copiado en el repositorio (sin CDN)
   loader: './vendor/three/GLTFLoader.js',
   CELL: 6,                    // unidades del mundo por celda lógica (M3D-3: antes 4; celdas un 50 % mayores)
-  N: 21,                      // ✏️ celdas por lado de la cuadrícula lógica NUEVA (impar). PROPUESTA pendiente de confirmar por el dueño (el servidor admite hasta 31)
+  N: 51,                      // ✏️ celdas por lado de la cuadrícula lógica NUEVA (impar). CONFIRMADO por el dueño: 51×51 (2.601 celdas)
   LEGACY_N: 15,               // cuadrícula antigua del juego (idx = r*15 + c). Solo lectura: no se migra nada en M3D-3
   castleCells: 3,             // el castillo ocupa 3×3 celdas (centro de la cuadrícula)
   castleFill: 0.9,            // el modelo ocupa como máximo el 90 % de su huella lógica
-  wallHalf: 8,                // la muralla es el anillo a ±8 celdas del centro (puerta al sur); el interior construible es de 15×15
+  wallHalf: 20,               // la muralla es el anillo a ±20 celdas del centro (puerta al sur); el interior es de 39×39
   plazaHalf: 2,               // anillo-plaza alrededor del castillo a ±2 celdas (camino)
-  outerTrees: 220,            // árboles decorativos FUERA de la cuadrícula (nunca sobre celdas construibles)
+  innerRoad: 19,              // camino perimetral: anillo a ±19 celdas (pegado a la cara interior de la muralla); la avenida este-oeste va de la plaza a este anillo
+  outerTrees: 520,            // árboles decorativos FUERA de la cuadrícula (nunca sobre celdas construibles)
   camPitchDeg: 55,            // inclinación de la cámara (fija)
   camFov: 35,                 // campo de visión vertical
   camDistance: 105,           // distancia inicial de la cámara al punto de mira (castillo, plaza y primeras celdas libres a la vista en vertical)
   camMinDist: 28,             // zoom máximo (más cerca)
-  camMaxDist: 190,            // zoom mínimo (más lejos: se ve casi toda la ciudad)
+  camMaxDist: 480,            // zoom mínimo (más lejos: se ve cerca de la mitad de la ciudad de un vistazo)
   panMargin: -12,            // margen del punto de mira respecto al borde de la cuadrícula (unidades); negativo = se queda dentro (−12 = 2 celdas)
   tapPx: 6,                   // movimiento máximo (px) para que un toque cuente como toque y no como arrastre
   flagKey: 'cok-m3d'          // interruptor de prueba (fuera de la partida guardada)
@@ -48,8 +49,10 @@ const W3D_CFG = {
     const dr = r - MID, dc = c - MID, ring = Math.max(Math.abs(dr), Math.abs(dc)), wh = W3D_CFG.wallHalf, ph = W3D_CFG.plazaHalf;
     if(ring <= (W3D_CFG.castleCells - 1) / 2) return 'castle';
     if(ring === wh) return (dr === wh && dc === 0) ? 'gate' : 'wall';
-    if(dc === 0 && dr > ph) return 'road';                 // avenida: del anillo-plaza al sur, atraviesa la puerta y sigue por fuera
+    if(dc === 0 && dr > ph) return 'road';                 // avenida norte-sur hacia el sur: de la plaza, por la puerta, y sigue por fuera
     if(ring > wh) return 'outside';
+    if(dr === 0 && ring > ph) return 'road';               // avenida este-oeste (dentro de la muralla)
+    if(ring === W3D_CFG.innerRoad) return 'road';          // camino perimetral junto a la cara interior de la muralla
     if(ring === ph) return 'road';                         // anillo-plaza alrededor del castillo
     return 'free';
   }
@@ -195,7 +198,7 @@ const W3D_CFG = {
     wall: ['#8f8f8f', '#8f8f8f'], gate: ['#cdb88e', '#cdb88e'], outside: ['#6aa35f', '#649c5a']
   };
   function makeGroundTexture(){
-    const PX = 48, size = NN * PX, cv = document.createElement('canvas');
+    const PX = 24, size = NN * PX, cv = document.createElement('canvas');
     cv.width = cv.height = size;
     const g = cv.getContext('2d');
     for(let r = 0; r < NN; r++) for(let c = 0; c < NN; c++){
@@ -217,7 +220,7 @@ const W3D_CFG = {
   function buildTerrain(){
     const C = W3D_CFG.CELL, size = NN * C, half = size / 2;
     // Tierra exterior (decorativa, no construible) y suelo de la cuadrícula
-    const outer = new T.Mesh(new T.PlaneGeometry(900, 900), new T.MeshLambertMaterial({color: 0x5b9654}));
+    const outer = new T.Mesh(new T.PlaneGeometry(2400, 2400), new T.MeshLambertMaterial({color: 0x5b9654}));
     outer.rotation.x = -Math.PI / 2; outer.position.y = -0.06; scene.add(outer);
     const ground = new T.Mesh(new T.PlaneGeometry(size, size), new T.MeshLambertMaterial({map: makeGroundTexture()}));
     ground.rotation.x = -Math.PI / 2; scene.add(ground);
@@ -244,7 +247,7 @@ const W3D_CFG = {
       crownM = new T.InstancedMesh(new T.ConeGeometry(2.3, 7, 6), new T.MeshLambertMaterial({color: 0xffffff}), W3D_CFG.outerTrees), col = new T.Color();
     let n = 0, guard = 0;
     while(n < W3D_CFG.outerTrees && guard++ < 20000){
-      const x = (rnd() * 2 - 1) * (half + 45), z = (rnd() * 2 - 1) * (half + 45);
+      const x = (rnd() * 2 - 1) * (half + 150), z = (rnd() * 2 - 1) * (half + 150);
       if(Math.abs(x) <= half + 4 && Math.abs(z) <= half + 4) continue;           // dentro/borde de la cuadrícula
       if(Math.abs(x) < C * 1.3 && z > 0) continue;                               // corredor de la avenida sur
       const k = 0.8 + rnd() * 0.7;
@@ -272,12 +275,12 @@ const W3D_CFG = {
   function buildScene(){
     scene = new T.Scene();
     scene.background = new T.Color(0xa9cfa2);
-    scene.fog = new T.Fog(0xa9cfa2, 260, 620);                  // difumina el borde lejano de la tierra exterior
+    scene.fog = new T.Fog(0xa9cfa2, 700, 1700);                 // difumina el borde lejano de la tierra exterior (suave: con zoom 480 no tapa la ciudad)
     const half = new T.HemisphereLight(0xffffff, 0x4a6b3a, 1.0);
     const sun = new T.DirectionalLight(0xfff1d0, 1.6);
     sun.position.set(-18, 36, 22);
     scene.add(half, sun);
-    camera = new T.PerspectiveCamera(W3D_CFG.camFov, 1, 1, 900);
+    camera = new T.PerspectiveCamera(W3D_CFG.camFov, 1, 1, 2600);
     buildTerrain();
     view = {x: 0, z: 0, d: W3D_CFG.camDistance};
     placeCamera();                       // de frente: la cámara mira hacia −z (norte)

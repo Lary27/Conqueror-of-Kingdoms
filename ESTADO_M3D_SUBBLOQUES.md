@@ -15,7 +15,7 @@ Este documento es un registro complementario; el estado maestro sigue en `ESTADO
 ## M3D-4 — Castillo fijo
 | Subbloque | Estado | Resultado |
 |---|---|---|
-| M3D-4.1 Auditoría puntual | Pendiente | Solo lectura; crear `AUDITORIA_M3D_4_1_CASTILLO.md` |
+| M3D-4.1 Auditoría puntual | **Completado (4-12-2026)** | `AUDITORIA_M3D_4_1_CASTILLO.md`. Hallazgo (el ZIP traía `world3d.js` 21×21) RESUELTO: M3D-3 rehecho a 51×51 el 4-12-2026 |
 | M3D-4.2 Anclaje fijo | Pendiente | Castillo unido al centro de la cuadrícula |
 | M3D-4.3 Identidad/instancia única | Pendiente | Una representación ligada al castillo real |
 | M3D-4.4 Nivel real | Pendiente | Reflejar nivel existente, sin inventar modelos |
@@ -25,7 +25,15 @@ Este documento es un registro complementario; el estado maestro sigue en `ESTADO
 | M3D-4.8 Integración y cierre | Pendiente | Pruebas globales y documentación |
 
 ## Registro de ejecución
-No hay subbloques M3D-4 ejecutados en este documento todavía. No cambiar estados hasta que Claude aporte evidencia de implementación/pruebas.
+### M3D-4.1 — Completado
+- Fecha: 4 de diciembre de 2026
+- Subbloque: M3D-4.1 Auditoría puntual del castillo (solo lectura)
+- Archivos modificados: ninguno de código. Nuevo `AUDITORIA_M3D_4_1_CASTILLO.md`; actualizados este registro, `ESTADO_MUNDO_3D.md` y `HISTORIAL_MUNDO_3D.md`.
+- Resultado: flujo completo documentado (`getCastleLv`, idx 112, `onPlotClick` → `openSheet('plot')`, API de `World3D`, `world3d:tap` sin oyentes, GLB único sin placeholder, idx/gidx).
+- Pruebas ejecutadas: lectura estática y comparación código/documentos; ninguna prueba de ejecución (no aplica a una auditoría).
+- Pruebas no realizadas: Android, GitHub Pages, navegador. Git no verificable (el ZIP no trae `.git`).
+- Riesgos/bloqueos: el `world3d.js` del ZIP era 21×21 (no 51×51 como dicen los documentos). RESUELTO: el dueño ordenó «Rehacer» y M3D-3 se rehízo a 51×51 (4-12-2026; ver `ESTADO_MUNDO_3D.md`).
+- Confirmación de que el siguiente subbloque NO fue iniciado: M3D-4.2 no iniciado.
 
 ### Plantilla para cada cierre
 - Fecha:
