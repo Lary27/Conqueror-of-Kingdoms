@@ -25,6 +25,12 @@ Este documento es un registro complementario; el estado maestro sigue en `ESTADO
 | M3D-4.8 Integración y cierre | Pendiente | Pruebas globales y documentación |
 
 ## Registro de ejecución
+### Guía de modelos GLB — Bloque A (castillo, 6 etapas) — Completado (4-12-2026)
+- Fuera de la numeración M3D: por petición del dueño. Archivos nuevos: `GUIA_MODELOS_GLB.md`, `GUIA_GLB_A_CASTILLO.md`, `GUIA_GLB_B_A_E_EDIFICIOS.md`, `tools/glb/*` (4 scripts) y `assets/models/procedural/castle/castle_s1..s6.glb`. Código del juego sin cambios.
+- Pruebas: `validar_glb.py` TODO OK (232–5.504 triángulos, 10–105 KB, misma huella en las 6 etapas, base en y=0); vista previa con la cámara del juego revisada a ojo. No probado: carga in-game, Android, rendimiento.
+- Decisión del dueño (4-12-2026): la etapa 1 del castillo será la versión procedural (`castle_s1.glb`).
+- Pendiente: conectar a M3D-5.3 (cuando el dueño lo ordene) y Bloques B–E.
+
 ### M3D-4.1 — Completado
 - Fecha: 4 de diciembre de 2026
 - Subbloque: M3D-4.1 Auditoría puntual del castillo (solo lectura)

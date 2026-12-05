@@ -10,6 +10,7 @@
 - **Siguiente bloque:** M3D-4 — Castillo fijo: integración del modelo base.
 - **Activo disponible:** un GLB de castillo básico/nivel 1, aportado por el dueño.
 - **Activo recibido (4 dic 2026):** GLB de la Forja de Almas (esfera mágica, PixelLabs/Pixabay), optimizado a 1,6 MB y guardado en `assets/models/buildings/soulforge/model.glb`. Aún NO se carga en el juego: lo integrará M3D-7 (catálogo) y lo colocará M3D-6. Geometría de ≈50.000 triángulos: si M3D-8 mide mal rendimiento, simplificarla.
+- **Modelos procedurales propios (4 dic 2026):** guía en `GUIA_MODELOS_GLB.md`; Bloque A hecho = castillo en 6 etapas (`assets/models/procedural/castle/castle_s1..s6.glb`), aún NO cargado en el juego (lo conectará M3D-5.3). Bloques B–E (resto de edificios) pendientes.
 - **Activos que faltan:** GLB de las etapas 2–6 y modelos de los demás edificios. No se consideran existentes hasta recibirlos.
 - **Decisión del dueño:** castillo principal y murallas en posiciones fijas; el jugador escoge dónde colocar los demás edificios (botón 🔨, vista previa verde/roja, girar/construir/✕).
 - **Licencia del GLB:** CC BY 4.0, autor anónimo (Sloyd): crédito obligatorio en `CREDITOS_MODELOS_3D.md` y, más adelante, dentro del juego.

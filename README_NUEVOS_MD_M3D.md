@@ -9,6 +9,7 @@ Estos documentos reducen el tamaño de las instrucciones que Claude recibe. El t
 - M3D-0, M3D-1, M3D-2 y M3D-3 aparecen marcados como completados en `ESTADO_MUNDO_3D.md`.
 - M3D-3 dejó una cuadrícula 3D de 51×51, celdas de 6 unidades, terreno ampliado, caminos, murallas provisionales y 1.296 celdas libres/construibles.
 - Existe `world3d.js`, Three.js r160 en `vendor/three/` y el GLB de castillo `assets/buildings/castle.glb`.
+- Guía de modelos GLB procedurales (castillo en 6 etapas ya generado, resto de edificios en fichas): `GUIA_MODELOS_GLB.md`.
 - Existe también `assets/models/buildings/soulforge/model.glb`; su integración corresponde a la cola posterior de catálogo/edificios, no al castillo.
 - M3D-4 está pendiente. No se debe asumir que sus tareas ya están hechas.
 
